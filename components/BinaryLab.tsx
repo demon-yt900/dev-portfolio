@@ -259,8 +259,19 @@ export default function BinaryLab() {
       gridRef.current = grid;
       lastColsRef.current = optsRef.current.cols;
       setDims({ cols: grid.cols, rows: grid.rows });
+
+      // Pick the polarity that gives the subject the strongest separation:
+      // dark photos render white-on-black, bright photos black-on-white.
+      let sum = 0;
+      for (let i = 0; i < grid.val.length; i++) sum += grid.val[i];
+      const mean = grid.val.length ? sum / grid.val.length : 0.5;
+      const forced = new URLSearchParams(window.location.search).get("invert");
+      const chosen =
+        forced === "1" ? true : forced === "0" ? false : mean < 0.5;
+      setInvert(chosen);
+
       requestAnimationFrame(() => {
-        if (!cancelled) paint(grid, optsRef.current, true);
+        if (!cancelled) paint(grid, { ...optsRef.current, invert: chosen }, true);
       });
     };
     img.onerror = () => {
