@@ -4,3 +4,9 @@
 .test-build
 node_modules
 tsconfig.tsbuildinfo
+
+# Never upload real credentials or local quota state
+.env.local
+.env.*.local
+.data
+.test-build

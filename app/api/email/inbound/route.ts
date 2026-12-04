@@ -88,7 +88,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ignored: "sender not allowed" });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
+  // Reading receiving emails needs a full-access key. A send-only key cannot
+  // call the receiving API, so allow a dedicated read key to be configured.
+  const apiKey = process.env.RESEND_READ_API_KEY || process.env.RESEND_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "Missing Resend key." }, { status: 503 });
   }

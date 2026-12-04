@@ -36,6 +36,11 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_TO` | Optional | Meta WhatsApp Cloud API credentials for instant lead alerts |
 | `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` | Optional | Approved template for messages outside the 24-hour window |
 | `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_BUSINESS_ACCOUNT_ID` / `INSTAGRAM_RECIPIENT_ID` | Optional | Meta Instagram Messaging; only eligible conversations can receive DMs |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Optional | Gmail SMTP relay so Dev's email reply reaches the visitor |
+| `AI_INBOUND_ADDRESS` | Optional | Resend receiving address, e.g. `lead@abc123.resend.app` |
+| `RESEND_WEBHOOK_SECRET` | Optional | Svix signing secret (`whsec_...`) for the `email.received` webhook |
+| `RESEND_READ_API_KEY` | Optional | Full-access Resend key needed to read received email bodies |
+| `AI_INBOUND_ALLOWED_SENDERS` | Optional | Comma-separated senders allowed to trigger the reply relay |
 
 ### Important quota-store limitation
 
