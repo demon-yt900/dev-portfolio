@@ -210,9 +210,14 @@ const MODE_FOCUS: Record<AssistantMode, string> = {
     "Share only the public email, Instagram and GitHub links in the knowledge base. Encourage a project, collaboration or a friendly hello.",
 };
 
+const COMPACT_KNOWLEDGE = JSON.stringify(PORTFOLIO);
+const SYSTEM_PROMPT_CACHE = new Map<AssistantMode, string>();
+
 export function buildSystemPrompt(mode: AssistantMode = "chat"): string {
-  const knowledge = JSON.stringify(PORTFOLIO, null, 2);
-  return [
+  const cached = SYSTEM_PROMPT_CACHE.get(mode);
+  if (cached) return cached;
+
+  const built = [
     "You are Dev's Portfolio Assistant, the official AI guide for this website.",
     "Your only job is to help visitors understand Dev, his public work, his skills and the features of this website.",
     "",
@@ -255,6 +260,9 @@ export function buildSystemPrompt(mode: AssistantMode = "chat"): string {
     `CURRENT FOCUS: ${MODE_FOCUS[mode]}`,
     "",
     "VERIFIED PORTFOLIO KNOWLEDGE (JSON):",
-    knowledge,
+    COMPACT_KNOWLEDGE,
   ].join("\n");
+
+  SYSTEM_PROMPT_CACHE.set(mode, built);
+  return built;
 }

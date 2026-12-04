@@ -158,12 +158,19 @@ export async function POST(request: NextRequest) {
   }
 
   const authRequired = googleAuthConfigured();
-  const [visitor, authUser] = await Promise.all([
+  const [visitor, authUser, burstOutcome, rawOutcome] = await Promise.all([
     resolveVisitor(
       request.cookies.get(VISITOR_COOKIE)?.value,
       isSecureRequest(request)
     ),
     authRequired ? resolveAuthUser(request.cookies.get(AUTH_COOKIE)?.value) : Promise.resolve(null),
+    rateLimit("ai-burst", ip, 10, 60)
+      .then((result) => ({ ok: true as const, result }))
+      .catch((error) => ({ ok: false as const, error })),
+    request
+      .text()
+      .then((text) => ({ ok: true as const, text }))
+      .catch(() => ({ ok: false as const, text: "" })),
   ]);
 
   if (authRequired && !authUser) {
@@ -183,11 +190,11 @@ export async function POST(request: NextRequest) {
 
   // A light burst guard sits in front of the daily quota. It does not consume
   // the daily quota; it only smooths obvious automated bursts.
-  let burst;
-  try {
-    burst = await rateLimit("ai-burst", ip, 10, 60);
-  } catch (error) {
-    console.error("AI rate limit store failed:", error instanceof Error ? error.message : error);
+  if (!burstOutcome.ok) {
+    console.error(
+      "AI rate limit store failed:",
+      burstOutcome.error instanceof Error ? burstOutcome.error.message : burstOutcome.error
+    );
     return withVisitor(
       NextResponse.json(
         { error: "The assistant is temporarily unavailable. Please try again shortly.", code: "store_error" },
@@ -196,6 +203,7 @@ export async function POST(request: NextRequest) {
       visitor
     );
   }
+  const burst = burstOutcome.result;
   if (!burst.allowed) {
     let current: QuotaResult | null = null;
     try {
@@ -224,7 +232,8 @@ export async function POST(request: NextRequest) {
 
   let body: { mode?: unknown; messages?: unknown; prompt?: unknown };
   try {
-    const raw = await request.text();
+    if (!rawOutcome.ok) throw new Error("Failed to read body");
+    const raw = rawOutcome.text;
     if (Buffer.byteLength(raw) > MAX_BODY_BYTES) {
       return withVisitor(
         NextResponse.json({ error: "Request body is too large.", code: "too_large" }, { status: 413 }),
