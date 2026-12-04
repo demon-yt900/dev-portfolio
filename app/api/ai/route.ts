@@ -32,6 +32,7 @@ import {
 import { clientIp, isJsonRequest, isSameOrigin, isSecureRequest } from "@/lib/request-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkSecurity } from "@/lib/security-guard";
+import { alertSecurityEvent } from "@/lib/security-alert";
 import {
   resolveVisitor,
   VISITOR_COOKIE,
@@ -44,6 +45,26 @@ export const maxDuration = 60;
 
 const VALID_MODES = new Set<AssistantMode>(ASSISTANT_MODES.map((mode) => mode.id));
 const MAX_BODY_BYTES = 96 * 1024;
+
+/** Request metadata shared by security alerts. */
+function metaFrom(request: NextRequest, ip: string) {
+  const rawCity = request.headers.get("x-vercel-ip-city");
+  let city: string | undefined;
+  if (rawCity) {
+    try {
+      city = decodeURIComponent(rawCity);
+    } catch {
+      city = rawCity;
+    }
+  }
+  return {
+    ip,
+    country: request.headers.get("x-vercel-ip-country") || undefined,
+    city,
+    userAgent: request.headers.get("user-agent") || undefined,
+    referer: request.headers.get("referer") || undefined,
+  };
+}
 
 function quotaHeaders(quota: QuotaSnapshot): Record<string, string> {
   return {
@@ -105,7 +126,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const ip = clientIp(request);
+
   if (!isSameOrigin(request)) {
+    after(async () => {
+      await alertSecurityEvent({
+        source: "ai",
+        category: "csrf",
+        action: "Blocked cross-site request",
+        method: request.method,
+        path: new URL(request.url).pathname,
+        ...metaFrom(request, ip),
+      });
+    });
     return NextResponse.json({ error: "Cross-site requests are not allowed.", code: "forbidden" }, { status: 403 });
   }
   if (!isJsonRequest(request)) {
@@ -116,7 +149,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Request body is too large.", code: "too_large" }, { status: 413 });
   }
 
-  const ip = clientIp(request);
   const visitor = await resolveVisitor(
     request.cookies.get(VISITOR_COOKIE)?.value,
     isSecureRequest(request)
@@ -237,6 +269,17 @@ export async function POST(request: NextRequest) {
         visitor: visitor.id.slice(0, 12),
       })
     );
+    after(async () => {
+      await alertSecurityEvent({
+        source: "ai",
+        category: security.category,
+        action: "Blocked before it reached the AI model",
+        message: question,
+        visitorId: visitor.id,
+        timezone: quota.timezone,
+        ...metaFrom(request, ip),
+      });
+    });
     return streamText(security.reply, quotaHeaders(quota), visitor);
   }
 

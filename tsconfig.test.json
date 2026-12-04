@@ -25,6 +25,7 @@
     "lib/gemini.ts",
     "lib/leads.ts",
     "lib/email-reply.ts",
-    "lib/security-guard.ts"
+    "lib/security-guard.ts",
+    "lib/security-alert.ts"
   ]
 }

@@ -41,6 +41,8 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `RESEND_WEBHOOK_SECRET` | Optional | Svix signing secret (`whsec_...`) for the `email.received` webhook |
 | `RESEND_READ_API_KEY` | Optional | Full-access Resend key needed to read received email bodies |
 | `AI_INBOUND_ALLOWED_SENDERS` | Optional | Comma-separated senders allowed to trigger the reply relay |
+| `SECURITY_ALERTS` | Optional | `on` (default) or `off`; emails Dev when an attack or probe is blocked |
+| `SECURITY_ALERT_EMAIL` | Optional | Alert inbox override; defaults to `LEAD_NOTIFY_EMAIL` |
 
 ### Important quota-store limitation
 
