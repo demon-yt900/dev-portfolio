@@ -31,6 +31,7 @@ import {
 } from "@/lib/leads";
 import { clientIp, isJsonRequest, isSameOrigin, isSecureRequest } from "@/lib/request-guard";
 import { rateLimit } from "@/lib/rate-limit";
+import { checkSecurity } from "@/lib/security-guard";
 import {
   resolveVisitor,
   VISITOR_COOKIE,
@@ -222,6 +223,22 @@ export async function POST(request: NextRequest) {
   }
 
   const quota = consumed.quota;
+
+  // Block clear hacking, prompt-injection and secret-extraction attempts before
+  // the model sees them. Logging is intentionally metadata-only (category, not
+  // the visitor's text) and visible in the deployment's runtime logs.
+  const security = checkSecurity({ messages, prompt });
+  if (security.blocked) {
+    console.warn(
+      "AI security guard blocked request:",
+      JSON.stringify({
+        category: security.category,
+        ip,
+        visitor: visitor.id.slice(0, 12),
+      })
+    );
+    return streamText(security.reply, quotaHeaders(quota), visitor);
+  }
 
   // Obviously unrelated questions get a deterministic redirect without a
   // provider call. The visitor still spent one of their five questions because

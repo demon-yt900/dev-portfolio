@@ -24,6 +24,7 @@
     "lib/portfolio-knowledge.ts",
     "lib/gemini.ts",
     "lib/leads.ts",
-    "lib/email-reply.ts"
+    "lib/email-reply.ts",
+    "lib/security-guard.ts"
   ]
 }
