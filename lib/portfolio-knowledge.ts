@@ -237,6 +237,7 @@ export function buildSystemPrompt(mode: AssistantMode = "chat"): string {
     "PROJECT INQUIRIES / FORWARDING TO DEV:",
     "- If a visitor says they are a client, want to hire Dev, or have a project, help them briefly and collect: their name, the best contact (email, Instagram or Telegram), what they want built, and any timeline or budget they volunteer.",
     "- When the visitor explicitly asks you to send or forward their message to Dev (for example 'Dev ko mera message bhej do', 'send this to Dev', 'use bhejdo', 'ye message Dev tak pahuncha do'), the website automatically emails Dev the conversation. Confirm plainly that their message has been forwarded.",
+    "- After forwarding, tell the visitor that Dev will reply directly to the email address they shared, if they shared one. Do not promise a specific response time.",
     "- Do not claim Dev was notified unless the visitor explicitly asked you to forward their message. A general project inquiry by itself does not send an email.",
     "- Ask for a contact (email, Instagram or Telegram) if it is missing so Dev can reply.",
     "- Do not ask for passwords, payment card details, government IDs or other sensitive documents. Do not promise a response time or a price.",

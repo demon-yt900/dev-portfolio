@@ -283,6 +283,12 @@ function buildMessage(input: LeadNotificationInput, summary: LeadSummary): strin
   lines.push(`Budget: ${summary.budget || "Not shared"}`);
   lines.push(`Project: ${summary.project || "Not specified"}`);
   lines.push("", "CONVERSATION", input.transcript || "(empty)");
+  if (input.contact.email) {
+    lines.push(
+      "",
+      `Reply to this email to answer the visitor directly at ${input.contact.email}.`
+    );
+  }
   lines.push(
     "",
     "VISIT",
@@ -303,6 +309,12 @@ function buildHtml(input: LeadNotificationInput, summary: LeadSummary): string {
   rows.push(detailRow("Budget", summary.budget || "Not shared"));
   rows.push(detailRow("Project", summary.project || "Not specified"));
 
+  const replyHint = input.contact.email
+    ? `<div style="margin-top:18px;padding:12px 14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1d4ed8;">Reply to this email to answer the visitor directly at ${escapeHtml(
+        input.contact.email
+      )}.</div>`
+    : "";
+
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#f3f4f6;">
   <div style="background:#f3f4f6;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
@@ -321,6 +333,7 @@ function buildHtml(input: LeadNotificationInput, summary: LeadSummary): string {
             input.transcript || "(empty)"
           )}</div>
         </div>
+        ${replyHint}
       </div>
       <div style="padding:16px 26px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
         Received ${escapeHtml(summary.when)} · Visitor ${escapeHtml(input.visitorId.slice(0, 12))}
@@ -352,6 +365,9 @@ async function sendEmail(
       body: JSON.stringify({
         from,
         to: [to],
+        // When the visitor shared an email, Dev can simply reply to the lead
+        // email and the answer goes straight to the visitor.
+        ...(input.contact.email ? { reply_to: [input.contact.email] } : {}),
         subject: buildSubject(summary),
         text,
         html,
