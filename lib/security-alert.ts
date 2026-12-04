@@ -23,6 +23,7 @@ export type SecurityEvent = {
   country?: string;
   city?: string;
   userAgent?: string;
+  platformHeader?: string;
   referer?: string;
   visitorId?: string;
   timezone?: string;
@@ -124,7 +125,7 @@ export function describeClient(input: {
   const platformHeader = input.platformHeader || "";
   const tool = TOOLS.find(([pattern]) => pattern.test(ua))?.[1] || "Unknown client";
 
-  const platform = /termux/i.test(ua)
+  const rawPlatform = /termux/i.test(ua)
     ? "Termux (Android)"
     : /kali/i.test(ua)
       ? "Kali Linux"
@@ -140,7 +141,44 @@ export function describeClient(input: {
                 ? "Linux"
                 : "Unknown";
 
+  // HTTP does not expose the OS. Say so honestly instead of guessing.
+  const platform =
+    rawPlatform !== "Unknown"
+      ? rawPlatform
+      : tool !== "Unknown client"
+        ? "Not disclosed by client"
+        : "Unknown";
+
   return { platform, tool };
+}
+
+const COUNTRY_NAMES: Record<string, string> = {
+  IN: "India",
+  US: "United States",
+  GB: "United Kingdom",
+  CA: "Canada",
+  AU: "Australia",
+  DE: "Germany",
+  FR: "France",
+  NL: "Netherlands",
+  SG: "Singapore",
+  AE: "United Arab Emirates",
+  PK: "Pakistan",
+  BD: "Bangladesh",
+  NP: "Nepal",
+  LK: "Sri Lanka",
+  RU: "Russia",
+  CN: "China",
+  BR: "Brazil",
+  JP: "Japan",
+  KR: "South Korea",
+};
+
+/** Turn an ISO country code into a readable name when known. */
+export function countryLabel(code?: string): string {
+  if (!code) return "unknown";
+  const upper = code.trim().toUpperCase();
+  return COUNTRY_NAMES[upper] || upper;
 }
 
 const SENSITIVE_PATHS: RegExp[] = [
@@ -258,7 +296,10 @@ export function buildSecurityAlert(event: SecurityEvent): {
   text: string;
   html: string;
 } {
-  const client = describeClient({ userAgent: event.userAgent });
+  const client = describeClient({
+    userAgent: event.userAgent,
+    platformHeader: event.platformHeader,
+  });
   const category = labelFor(event.category);
   const subject = `🚨 Security alert — ${category} (${client.platform})`;
 
@@ -274,7 +315,7 @@ export function buildSecurityAlert(event: SecurityEvent): {
     "",
     "SOURCE",
     `IP: ${event.ip || "unknown"}`,
-    `Country: ${event.country || "unknown"}${event.city ? ` (${event.city})` : ""}`,
+    `Country: ${countryLabel(event.country)}${event.city ? ` (${event.city})` : ""}`,
     `Platform: ${client.platform}`,
     `Tool: ${client.tool}`,
   ];
@@ -304,7 +345,7 @@ export function buildSecurityAlert(event: SecurityEvent): {
     ["Action", event.action],
     ["Detected", `${formatTime(event.timezone)} (${event.timezone || "Asia/Kolkata"})`],
     ["IP", event.ip || "unknown"],
-    ["Country", `${event.country || "unknown"}${event.city ? ` (${event.city})` : ""}`],
+    ["Country", `${countryLabel(event.country)}${event.city ? ` (${event.city})` : ""}`],
     ["Platform", client.platform],
     ["Tool", client.tool],
     ...(event.method ? [["Method", event.method]] : []),

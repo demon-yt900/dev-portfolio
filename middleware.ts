@@ -47,6 +47,8 @@ export function middleware(request: NextRequest, event: NextFetchEvent) {
         country: request.headers.get("x-vercel-ip-country") || undefined,
         city: decodeHeader(request.headers.get("x-vercel-ip-city")),
         userAgent,
+        platformHeader:
+          request.headers.get("sec-ch-ua-platform")?.replace(/"/g, "") || undefined,
         referer: request.headers.get("referer") || undefined,
       })
     );
