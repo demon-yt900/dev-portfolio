@@ -8,11 +8,21 @@ import type { NextRequest } from "next/server";
  * them; otherwise a direct client can spoof the value. This function is used as
  * a secondary abuse safeguard, never as the only identity.
  */
+function normalizeIp(raw: string | undefined): string {
+  const trimmed = (raw || "").trim().toLowerCase();
+  if (!trimmed) return "unknown";
+  if (trimmed.startsWith("::ffff:")) {
+    const mapped = trimmed.slice(7);
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(mapped)) return mapped;
+  }
+  return trimmed;
+}
+
 export function clientIp(request: NextRequest | Request): string {
   const headers = request.headers;
   const forwarded = headers.get("x-vercel-forwarded-for") || headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return headers.get("x-real-ip")?.trim() || "unknown";
+  if (forwarded) return normalizeIp(forwarded.split(",")[0]);
+  return normalizeIp(headers.get("x-real-ip") || undefined);
 }
 
 /**

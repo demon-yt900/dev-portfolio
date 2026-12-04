@@ -153,13 +153,18 @@ export function resolveConfig(overrides: QuotaOptions = {}): Config {
 export function quotaStoreInfo(overrides: QuotaOptions = {}): QuotaStoreInfo {
   const config = resolveConfig(overrides);
   const shared = config.store === "redis";
-  let warning: string | null = null;
+  const warnings: string[] = [];
   if (process.env.VERCEL && !shared) {
-    warning =
-      "Quota is stored per serverless instance, so a visitor routed to another instance or a cold start can receive a fresh limit.";
-  } else if (config.ipLimit > config.visitorLimit * 2) {
-    warning = `The per-IP limit (${config.ipLimit}) is much higher than the per-visitor limit (${config.visitorLimit}); clearing cookies allows proportionally more questions from one network.`;
+    warnings.push(
+      "Quota is stored per serverless instance, so a visitor routed to another instance or a cold start can receive a fresh limit."
+    );
   }
+  if (config.ipLimit > config.visitorLimit * 2) {
+    warnings.push(
+      `The per-IP limit (${config.ipLimit}) is much higher than the per-visitor limit (${config.visitorLimit}); clearing cookies allows proportionally more questions from one network.`
+    );
+  }
+  const warning = warnings.length ? warnings.join(" ") : null;
   return {
     store: config.store,
     shared,
@@ -505,9 +510,13 @@ export async function getQuota(
     globalUsed = Number(g || 0);
   } else {
     const state = config.store === "file" ? await readFileState(config.filePath) : memoryState;
-    used = state[keySet.visitor]?.count || 0;
-    ipUsed = state[keySet.ip]?.count || 0;
-    globalUsed = state[keySet.global]?.count || 0;
+    const activeCount = (key: string) => {
+      const bucket = state[key];
+      return bucket && bucket.expiresAt > now ? bucket.count : 0;
+    };
+    used = activeCount(keySet.visitor);
+    ipUsed = activeCount(keySet.ip);
+    globalUsed = activeCount(keySet.global);
   }
 
   const reason: QuotaReason =

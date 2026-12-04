@@ -172,18 +172,23 @@ export async function POST(request: NextRequest) {
     );
   }
   if (!burst.allowed) {
-    const current = await getQuota(visitor.id, ip);
+    let current: QuotaResult | null = null;
+    try {
+      current = await getQuota(visitor.id, ip);
+    } catch {
+      /* do not turn a 429 burst response into a 500 */
+    }
     return withVisitor(
       NextResponse.json(
         {
           error: "Too many requests in a short time. Please wait a moment.",
           code: "rate_limited",
-          quota: current.quota,
+          ...(current ? { quota: current.quota } : {}),
         },
         {
           status: 429,
           headers: {
-            ...quotaHeaders(current.quota),
+            ...(current ? quotaHeaders(current.quota) : {}),
             "Retry-After": String(burst.retryAfter),
           },
         }

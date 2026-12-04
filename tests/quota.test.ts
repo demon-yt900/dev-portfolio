@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
@@ -14,6 +15,7 @@ import {
   resolveConfig,
 } from "../lib/quota";
 import { resolveRedisCredentials } from "../lib/redis-credentials";
+import { clientIp } from "../lib/request-guard";
 
 const base = {
   store: "memory" as const,
@@ -23,7 +25,7 @@ const base = {
   timezone: "Asia/Kolkata",
 };
 
-const tmpFile = path.join("/tmp/opencode", `quota-test-${process.pid}.json`);
+const tmpFile = path.join(os.tmpdir(), `dev-portfolio-quota-test-${process.pid}.json`);
 after(async () => {
   await fs.rm(tmpFile, { force: true });
 });
@@ -212,5 +214,29 @@ describe("quota store configuration", () => {
     assert.equal(a.length, 24);
     assert.equal(a, hashIp("203.0.113.9", "secret-a"));
     assert.notEqual(a, b);
+  });
+
+  it("normalizes IPv4-mapped IPv6 and uppercase IPv6 in clientIp", () => {
+    const mapped = new Request("https://example.com", {
+      headers: { "x-vercel-forwarded-for": "::ffff:203.0.113.10" },
+    });
+    const plain = new Request("https://example.com", {
+      headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+    });
+    const v6 = new Request("https://example.com", {
+      headers: { "x-real-ip": "2001:DB8::1" },
+    });
+    assert.equal(clientIp(mapped), "203.0.113.10");
+    assert.equal(clientIp(plain), "203.0.113.10");
+    assert.equal(clientIp(v6), "2001:db8::1");
+  });
+
+  it("reports both non-shared store and high IP limit warnings together", () => {
+    clearEnv();
+    process.env.VERCEL = "1";
+    const info = quotaStoreInfo({ store: "memory", visitorLimit: 20, ipLimit: 100 });
+    assert.equal(info.shared, false);
+    assert.match(info.warning || "", /per serverless instance/i);
+    assert.match(info.warning || "", /per-IP limit \(100\)/i);
   });
 });
