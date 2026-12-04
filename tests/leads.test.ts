@@ -34,7 +34,7 @@ describe("lead capture", () => {
     assert.equal(contact.instagram, "new.client_91");
   });
 
-  it("notifies when a project request includes an email", () => {
+  it("does not notify for a project request alone", () => {
     const lead = detectLead({
       messages: [
         {
@@ -45,28 +45,40 @@ describe("lead capture", () => {
     });
     assert.equal(lead.hasIntent, true);
     assert.equal(lead.hasContact, true);
+    assert.equal(lead.hasForwardRequest, false);
+    assert.equal(lead.shouldNotify, false);
+  });
+
+  it("notifies when the visitor asks to forward their message to Dev", () => {
+    const lead = detectLead({
+      messages: [
+        { role: "user", content: "I want to build a website. My email is baker@example.com" },
+        { role: "assistant", content: "Great — what features do you need?" },
+        { role: "user", content: "Dev ko mera message bhej do" },
+      ],
+    });
+    assert.equal(lead.hasForwardRequest, true);
     assert.equal(lead.shouldNotify, true);
     assert.equal(lead.contact.email, "baker@example.com");
   });
 
-  it("notifies for Hinglish project requests with an Instagram handle", () => {
-    const lead = detectLead({
-      prompt: "mujhe ek app banwani hai, insta @dev.client",
-    });
-    assert.equal(lead.shouldNotify, true);
-    assert.equal(lead.contact.instagram, "dev.client");
+  it("recognises common Hinglish forward phrases", () => {
+    for (const prompt of [
+      "Dev ko mera ye msg pahuncha do",
+      "use send krdo",
+      "use bhejdo",
+      "usse related ho to bhejde",
+      "mera msg dev ko forward kar do",
+      "ye message Dev tak pahuncha do",
+    ]) {
+      assert.equal(detectLead({ prompt }).shouldNotify, true, prompt);
+    }
   });
 
-  it("collects a contact from an earlier turn", () => {
-    const lead = detectLead({
-      messages: [
-        { role: "user", content: "I have a project for Dev. My email is lead@example.com" },
-        { role: "assistant", content: "Great — what would you like to build?" },
-        { role: "user", content: "A Telegram bot for my shop." },
-      ],
-    });
+  it("notifies even without a contact when explicitly asked", () => {
+    const lead = detectLead({ prompt: "Dev ko mera message bhej do" });
+    assert.equal(lead.hasContact, false);
     assert.equal(lead.shouldNotify, true);
-    assert.equal(lead.contact.email, "lead@example.com");
   });
 
   it("does not notify for portfolio questions", () => {
@@ -84,10 +96,10 @@ describe("lead capture", () => {
     );
   });
 
-  it("waits for a contact when intent is present but no details are shared", () => {
-    const lead = detectLead({ prompt: "new client aaya hai, Dev ko bolo" });
+  it("does not notify for project intent without a forward request", () => {
+    const lead = detectLead({ prompt: "new client aaya hai, mujhe app banwani hai" });
     assert.equal(lead.hasIntent, true);
-    assert.equal(lead.hasContact, false);
+    assert.equal(lead.hasForwardRequest, false);
     assert.equal(lead.shouldNotify, false);
   });
 });

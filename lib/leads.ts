@@ -10,9 +10,6 @@
 
 import type { ChatMessage } from "./gemini";
 
-export const LEAD_COOKIE = "dev_lead_sent";
-export const LEAD_COOKIE_MAX_AGE = 60 * 60 * 24;
-
 export type LeadContact = {
   email?: string;
   instagram?: string;
@@ -21,12 +18,15 @@ export type LeadContact = {
 };
 
 export type LeadDetection = {
-  /** True when the visitor both shows project intent and provides a contact. */
+  /** True when the visitor explicitly asks to forward their message to Dev. */
   shouldNotify: boolean;
+  /** Project/hiring intent, kept for context in the notification. */
   hasIntent: boolean;
+  /** True when the visitor explicitly says "send this to Dev" or similar. */
+  hasForwardRequest: boolean;
   hasContact: boolean;
   contact: LeadContact;
-  /** Recent visitor turns only, bounded for the notification body. */
+  /** Recent conversation turns, bounded for the notification body. */
   transcript: string;
 };
 
@@ -54,6 +54,34 @@ const LEAD_INTENT = new RegExp(
   "i"
 );
 
+/**
+ * Explicit "forward this to Dev" requests. These always notify, even if the
+ * visitor already triggered a notification earlier — the visitor asked for it.
+ */
+const FORWARD_INTENT = new RegExp(
+  [
+    // English: "send/forward this to Dev", "dm it to him"
+    String.raw`\b(?:send|forward|pass|deliver|share|give|dm|message|email|mail)\s+(?:this|my|the|it|that|these|those)?\b[^.!?\n]{0,40}\b(?:to|for)\s+(?:dev|him)\b`,
+    // English: "tell/inform/notify Dev"
+    String.raw`\b(?:tell|inform|notify|contact|dm|message|email|mail)\s+(?:dev|him)\b`,
+    // Hindi/Hinglish: "dev ko ... bhej/pahuncha/bol/send"
+    String.raw`\bdev\s+ko\b[^.!?\n]{0,80}\b(?:bhej|bhejo|bhejdo|bhejde|bhejiye|bhejna|pahuncha|pahunchao|pahunchado|pahunchade|pahunchana|send|forward|share|dm|message|email|mail|bol|bolo|bolna|bolde|bata|batao|batado|batade|inform)\b`,
+    // "use/usse/usko ... bhej/send/pahuncha"
+    String.raw`\b(?:use|usse|usko|unhe|unko|ise|isko)\b[^.!?\n]{0,60}\b(?:bhej|bhejo|bhejdo|bhejde|send|forward|share|dm|message|email|mail|pahuncha|pahunchao|pahunchado)\b`,
+    // "bhej do ... dev/use"
+    String.raw`\b(?:bhej|bhejo|bhejdo|bhejde|send|forward|share|pahuncha|pahunchao|pahunchado)\b[^.!?\n]{0,60}\b(?:dev|use|usse|usko|unhe|unko|him)\b`,
+    // "mera msg/message/chat ... dev"
+    String.raw`\b(?:mera|meri|my)\s+(?:msg|message|messages|chat|conversation|details|baat|inquiry|enquiry)\b[^.!?\n]{0,60}\b(?:dev|him)\b`,
+    // "dev ... mera msg"
+    String.raw`\b(?:dev|him)\b[^.!?\n]{0,60}\b(?:mera|meri|my)\s+(?:msg|message|messages|chat|conversation|details|baat|inquiry|enquiry)\b`,
+    // "dev ko dm/message/mail"
+    String.raw`\bdev\s+ko\s+(?:dm|message|mail|email)\b`,
+    // "ye/uska message dev tak pahuncha do"
+    String.raw`\b(?:ye|yeh|uska|uski|uske|mera|meri)\b[^.!?\n]{0,40}\b(?:dev|him)\b[^.!?\n]{0,40}\b(?:bhej|bhejo|bhejdo|bhejde|pahuncha|pahunchao|send|forward|share)\b`,
+  ].join("|"),
+  "i"
+);
+
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const INSTAGRAM_PATTERN =
   /(?:instagram|insta|ig)[^@\n]{0,20}@([a-z0-9._]{2,30})\b|(?:^|[\s(])@([a-z0-9._]{2,30})\b/i;
@@ -74,22 +102,33 @@ export function extractContact(text: string): LeadContact {
 }
 
 export function detectLead(input: { messages?: ChatMessage[]; prompt?: string }): LeadDetection {
+  const messageList = input.messages ?? [];
   const userTurns = [
-    ...(input.messages ?? [])
+    ...messageList
       .filter((message) => message.role === "user")
       .map((message) => message.content),
     ...(input.prompt ? [input.prompt] : []),
   ];
   const all = userTurns.join("\n");
   const hasIntent = LEAD_INTENT.test(all);
+  const hasForwardRequest = FORWARD_INTENT.test(all);
   const contact = extractContact(all);
   const hasContact = Boolean(contact.email || contact.instagram || contact.telegram || contact.phone);
+
+  const conversation = [
+    ...messageList.map(
+      (message) => `${message.role === "user" ? "Visitor" : "Assistant"}: ${message.content}`
+    ),
+    ...(input.prompt ? [`Visitor: ${input.prompt}`] : []),
+  ];
+
   return {
-    shouldNotify: hasIntent && hasContact,
+    shouldNotify: hasForwardRequest,
     hasIntent,
+    hasForwardRequest,
     hasContact,
     contact,
-    transcript: userTurns.slice(-8).join("\n---\n").slice(0, 3000),
+    transcript: conversation.slice(-10).join("\n").slice(0, 3000),
   };
 }
 

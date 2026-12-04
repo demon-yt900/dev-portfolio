@@ -18,7 +18,6 @@ import {
 } from "@/lib/gemini";
 import {
   consumeQuota,
-  getDayKey,
   getQuota,
   quotaMessage,
   refundQuota,
@@ -27,8 +26,6 @@ import {
 } from "@/lib/quota";
 import {
   detectLead,
-  LEAD_COOKIE,
-  LEAD_COOKIE_MAX_AGE,
   leadDeliveryConfigured,
   notifyLead,
 } from "@/lib/leads";
@@ -285,14 +282,11 @@ export async function POST(request: NextRequest) {
 
   const providerResponse = provider;
 
-  // A visitor who describes a project and leaves a contact is a real lead.
-  // Notify Dev after the response is sent so streaming stays fast. The cookie
-  // prevents duplicate emails for the same visitor on the same day.
+  // When a visitor explicitly asks to forward their message to Dev, notify him
+  // after the response is sent so streaming stays fast. Every explicit request
+  // is forwarded — there is no per-day dedupe.
   const lead = detectLead({ messages, prompt });
-  const today = getDayKey(Date.now(), quota.timezone);
-  const leadAlreadySent = request.cookies.get(LEAD_COOKIE)?.value === today;
-  const shouldNotifyLead =
-    lead.shouldNotify && !leadAlreadySent && leadDeliveryConfigured();
+  const shouldNotifyLead = lead.shouldNotify && leadDeliveryConfigured();
   if (shouldNotifyLead) {
     after(async () => {
       try {
@@ -373,15 +367,6 @@ export async function POST(request: NextRequest) {
       ...quotaHeaders(quota),
     },
   });
-  if (shouldNotifyLead) {
-    next.cookies.set(LEAD_COOKIE, today, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: isSecureRequest(request),
-      path: "/",
-      maxAge: LEAD_COOKIE_MAX_AGE,
-    });
-  }
   return withVisitor(next, visitor);
 }
 
