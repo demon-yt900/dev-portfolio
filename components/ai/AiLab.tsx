@@ -16,6 +16,7 @@ import {
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string; messages: Message[]; updated: number };
 type Status = "checking" | "ready" | "missing" | "error";
+type AuthUser = { name: string; email: string; picture: string | null };
 type Quota = {
   limit: number;
   used: number;
@@ -67,6 +68,8 @@ export default function AiLab() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [quota, setQuota] = useState<Quota | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
@@ -80,10 +83,14 @@ export default function AiLab() {
       const response = await fetch("/api/ai/status", { cache: "no-store" });
       const data = (await response.json()) as {
         configured?: boolean;
+        authRequired?: boolean;
+        user?: AuthUser | null;
         model?: string | null;
         note?: string;
         quota?: Quota;
       };
+      setAuthRequired(Boolean(data.authRequired));
+      setUser(data.user ?? null);
       if (data.configured) {
         setStatus("ready");
         setModel(data.model || "Gemini");
@@ -249,7 +256,19 @@ export default function AiLab() {
     setError("");
   };
 
+  const signOut = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      await checkStatus();
+      toast("Signed out");
+    } catch {
+      toast("Could not sign out");
+    }
+  };
+
   const exhausted = Boolean(quota && quota.remaining <= 0);
+  const needsLogin = authRequired && !user;
 
   return (
     <div className="ai">
@@ -267,9 +286,24 @@ export default function AiLab() {
           </span>
         </div>
         <div className="ai-status-actions">
+          {user && (
+            <span className="ai-quota-pill" title={user.email}>
+              {user.name}
+            </span>
+          )}
           <span className={`ai-quota-pill${exhausted ? " is-empty" : ""}`} aria-live="polite">
             {remainingLabel(quota)}
           </span>
+          {needsLogin && (
+            <a href="/api/auth/google" className="eco-btn eco-btn-primary">
+              Sign in with Google
+            </a>
+          )}
+          {user && (
+            <button type="button" className="eco-btn eco-btn-ghost" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          )}
           <button type="button" className="eco-btn eco-btn-ghost" onClick={() => void checkStatus()}>
             Refresh quota
           </button>
@@ -428,6 +462,18 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
 
           {error && <div className="eco-error ai-error">{error}</div>}
 
+          {needsLogin && (
+            <div className="ai-limit-banner" role="status">
+              <strong>Sign in with Google to chat</strong>
+              <span>
+                Your 20 daily questions stay linked to your Google account and reset after 1 day.{" "}
+                <a href="/api/auth/google" style={{ textDecoration: "underline", fontWeight: 600 }}>
+                  Continue with Google →
+                </a>
+              </span>
+            </div>
+          )}
+
           {exhausted && (
             <div className="ai-limit-banner" role="status">
               <strong>Daily limit reached: 0/{quota?.limit ?? 0}</strong>
@@ -446,10 +492,16 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
                   void send();
                 }
               }}
-              placeholder={exhausted ? "Daily limit reached — come back tomorrow." : "Ask about Dev, his projects, skills or this website…"}
+              placeholder={
+                needsLogin
+                  ? "Sign in with Google above to ask questions."
+                  : exhausted
+                  ? "Daily limit reached — come back tomorrow."
+                  : "Ask about Dev, his projects, skills or this website…"
+              }
               aria-label="Ask the portfolio assistant"
               rows={3}
-              disabled={exhausted || status !== "ready"}
+              disabled={needsLogin || exhausted || status !== "ready"}
             />
             <div className="ai-composer-foot">
               <span>
@@ -461,7 +513,7 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
                 type="button"
                 className="eco-btn eco-btn-primary"
                 onClick={() => void send()}
-                disabled={busy || !prompt.trim() || status !== "ready" || exhausted}
+                disabled={busy || !prompt.trim() || status !== "ready" || exhausted || needsLogin}
               >
                 {busy ? "Streaming…" : "Send ↗"}
               </button>

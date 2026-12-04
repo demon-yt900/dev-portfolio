@@ -4,6 +4,12 @@ import {
   type AssistantMode,
 } from "@/lib/assistant-config";
 import {
+  AUTH_COOKIE,
+  googleAuthConfigured,
+  quotaIdentity,
+  resolveAuthUser,
+} from "@/lib/auth";
+import {
   buildGeminiBody,
   cleanMessages,
   extractGeminiText,
@@ -151,10 +157,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Request body is too large.", code: "too_large" }, { status: 413 });
   }
 
-  const visitor = await resolveVisitor(
-    request.cookies.get(VISITOR_COOKIE)?.value,
-    isSecureRequest(request)
-  );
+  const authRequired = googleAuthConfigured();
+  const [visitor, authUser] = await Promise.all([
+    resolveVisitor(
+      request.cookies.get(VISITOR_COOKIE)?.value,
+      isSecureRequest(request)
+    ),
+    authRequired ? resolveAuthUser(request.cookies.get(AUTH_COOKIE)?.value) : Promise.resolve(null),
+  ]);
+
+  if (authRequired && !authUser) {
+    return withVisitor(
+      NextResponse.json(
+        {
+          error: "Please sign in with Google to chat with the portfolio assistant.",
+          code: "auth_required",
+        },
+        { status: 401 }
+      ),
+      visitor
+    );
+  }
+
+  const subjectId = quotaIdentity(visitor.id, authUser);
 
   // A light burst guard sits in front of the daily quota. It does not consume
   // the daily quota; it only smooths obvious automated bursts.
@@ -174,7 +199,7 @@ export async function POST(request: NextRequest) {
   if (!burst.allowed) {
     let current: QuotaResult | null = null;
     try {
-      current = await getQuota(visitor.id, ip);
+      current = await getQuota(subjectId, ip);
     } catch {
       /* do not turn a 429 burst response into a 500 */
     }
@@ -242,7 +267,7 @@ export async function POST(request: NextRequest) {
   // provider fails before any content is produced, the reservation is refunded.
   let consumed: QuotaResult;
   try {
-    consumed = await consumeQuota(visitor.id, ip);
+    consumed = await consumeQuota(subjectId, ip);
   } catch (error) {
     console.error("AI quota store failed:", error instanceof Error ? error.message : error);
     return withVisitor(
@@ -343,8 +368,8 @@ export async function POST(request: NextRequest) {
   }
 
   if (!provider) {
-    await refundQuota(visitor.id, ip);
-    const restored = await getQuota(visitor.id, ip);
+    await refundQuota(subjectId, ip);
+    const restored = await getQuota(subjectId, ip);
     const unreachable = lastStatus === 0;
     return withVisitor(
       NextResponse.json(

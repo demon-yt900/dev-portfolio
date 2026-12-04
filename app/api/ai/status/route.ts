@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ASSISTANT_MODES } from "@/lib/assistant-config";
+import {
+  AUTH_COOKIE,
+  googleAuthConfigured,
+  quotaIdentity,
+  resolveAuthUser,
+} from "@/lib/auth";
 import { geminiConfigured, geminiModel, maxOutputTokens } from "@/lib/gemini";
 import { getQuota, quotaStoreInfo, type QuotaResult, type QuotaStoreInfo } from "@/lib/quota";
 import { leadDeliveryConfigured } from "@/lib/leads";
@@ -15,15 +21,20 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const configured = geminiConfigured();
-  const visitor = await resolveVisitor(
-    request.cookies.get(VISITOR_COOKIE)?.value,
-    isSecureRequest(request)
-  );
+  const authRequired = googleAuthConfigured();
+  const [visitor, authUser] = await Promise.all([
+    resolveVisitor(
+      request.cookies.get(VISITOR_COOKIE)?.value,
+      isSecureRequest(request)
+    ),
+    authRequired ? resolveAuthUser(request.cookies.get(AUTH_COOKIE)?.value) : Promise.resolve(null),
+  ]);
+  const subjectId = quotaIdentity(visitor.id, authUser);
 
   let quota: QuotaResult | null = null;
   let storeInfo: QuotaStoreInfo | null = null;
   try {
-    quota = await getQuota(visitor.id, clientIp(request));
+    quota = await getQuota(subjectId, clientIp(request));
   } catch (error) {
     console.error("AI quota status failed:", error instanceof Error ? error.message : error);
   }
@@ -35,6 +46,14 @@ export async function GET(request: NextRequest) {
 
   const response = NextResponse.json({
     configured,
+    authRequired,
+    user: authUser
+      ? {
+          name: authUser.name,
+          email: authUser.email,
+          picture: authUser.picture ?? null,
+        }
+      : null,
     provider: configured ? "Google Gemini" : null,
     model: configured ? geminiModel() : null,
     modes: ASSISTANT_MODES,
