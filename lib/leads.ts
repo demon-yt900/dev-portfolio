@@ -100,6 +100,7 @@ export type LeadNotificationInput = LeadDetection & {
 
 export type LeadNotifyResult = {
   email: "sent" | "skipped" | "failed";
+  whatsapp: "sent" | "skipped" | "failed";
   instagram: "sent" | "skipped" | "failed";
   webhook: "sent" | "skipped" | "failed";
 };
@@ -184,6 +185,70 @@ async function sendEmail(input: LeadNotificationInput, text: string): Promise<"s
   }
 }
 
+async function sendWhatsApp(input: LeadNotificationInput, text: string): Promise<"sent" | "skipped" | "failed"> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const to = process.env.WHATSAPP_TO;
+  if (!token || !phoneNumberId || !to) return "skipped";
+
+  // WhatsApp only allows free-form text inside a 24-hour service window. When a
+  // template name is configured we always use it so notifications still arrive
+  // days later. Template body parameters cannot contain newlines or long runs
+  // of spaces, so collapse the message to a single line first.
+  const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
+  const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || "en";
+  const parameterText = text
+    .replace(/\r?\n/g, " • ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim()
+    .slice(0, 1000);
+
+  const body = templateName
+    ? {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: templateLang },
+          components: [
+            { type: "body", parameters: [{ type: "text", text: parameterText }] },
+          ],
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "text",
+        text: { preview_url: false, body: text.slice(0, 4000) },
+      };
+
+  try {
+    const response = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12_000),
+      }
+    );
+    if (!response.ok) {
+      console.error("Lead WhatsApp failed:", response.status, (await response.text()).slice(0, 300));
+      return "failed";
+    }
+    return "sent";
+  } catch (error) {
+    console.error("Lead WhatsApp failed:", error instanceof Error ? error.message : "unknown error");
+    return "failed";
+  }
+}
+
 async function sendInstagram(input: LeadNotificationInput, text: string): Promise<"sent" | "skipped" | "failed"> {
   const token = process.env.INSTAGRAM_ACCESS_TOKEN;
   const accountId = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
@@ -246,12 +311,13 @@ async function sendWebhook(input: LeadNotificationInput, text: string): Promise<
 
 export async function notifyLead(input: LeadNotificationInput): Promise<LeadNotifyResult> {
   const text = buildMessage(input);
-  const [email, instagram, webhook] = await Promise.all([
+  const [email, whatsapp, instagram, webhook] = await Promise.all([
     sendEmail(input, text),
+    sendWhatsApp(input, text),
     sendInstagram(input, text),
     sendWebhook(input, text),
   ]);
-  return { email, instagram, webhook };
+  return { email, whatsapp, instagram, webhook };
 }
 
 /** True when at least one delivery channel has credentials configured. */
@@ -259,6 +325,9 @@ export function leadDeliveryConfigured(): boolean {
   return Boolean(
     process.env.RESEND_API_KEY ||
       process.env.LEAD_WEBHOOK_URL ||
+      (process.env.WHATSAPP_ACCESS_TOKEN &&
+        process.env.WHATSAPP_PHONE_NUMBER_ID &&
+        process.env.WHATSAPP_TO) ||
       (process.env.INSTAGRAM_ACCESS_TOKEN &&
         process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID &&
         process.env.INSTAGRAM_RECIPIENT_ID)

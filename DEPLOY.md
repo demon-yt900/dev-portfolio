@@ -33,6 +33,8 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `LEAD_NOTIFY_EMAIL` | Optional | Inbox that receives leads; defaults to the public email |
 | `LEAD_FROM_EMAIL` | Optional | Verified Resend sender |
 | `LEAD_WEBHOOK_URL` | Optional | Zapier/Make webhook that receives lead JSON |
+| `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_TO` | Optional | Meta WhatsApp Cloud API credentials for instant lead alerts |
+| `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` | Optional | Approved template for messages outside the 24-hour window |
 | `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_BUSINESS_ACCOUNT_ID` / `INSTAGRAM_RECIPIENT_ID` | Optional | Meta Instagram Messaging; only eligible conversations can receive DMs |
 
 ### Important quota-store limitation

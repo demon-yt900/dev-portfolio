@@ -68,6 +68,8 @@ API routes: `/api/upload`, `/api/ai`, `/api/ai/status`, `/api/proxy`.
 | `LEAD_NOTIFY_EMAIL` | Optional | Destination inbox; defaults to the public portfolio email |
 | `LEAD_FROM_EMAIL` | Optional | Verified Resend sender |
 | `LEAD_WEBHOOK_URL` | Optional | Generic webhook (Zapier/Make) that receives lead JSON |
+| `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_TO` | Optional | Meta WhatsApp Cloud API credentials for instant lead alerts |
+| `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` | Optional | Approved template used outside the 24-hour service window; default language `en` |
 | `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_BUSINESS_ACCOUNT_ID` / `INSTAGRAM_RECIPIENT_ID` | Optional | Meta Instagram Messaging credentials; only works inside an eligible conversation |
 | `UPLOAD_STORAGE` | Optional | `auto`, `local`, `catbox` or `disabled`; default `auto` |
 
