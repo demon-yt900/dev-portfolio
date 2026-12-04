@@ -114,49 +114,194 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function contactLines(contact: LeadContact): string[] {
-  const lines: string[] = [];
-  if (contact.email) lines.push(`Email: ${contact.email}`);
-  if (contact.instagram) lines.push(`Instagram: @${contact.instagram.replace(/^@/, "")}`);
-  if (contact.telegram) lines.push(`Telegram: @${contact.telegram.replace(/^@/, "")}`);
-  if (contact.phone) lines.push(`Phone: ${contact.phone}`);
-  return lines;
+const NAME_STOP_WORDS = new Set([
+  "hae", "hai", "hoon", "hu", "hun", "is", "and", "mera", "meri", "mujhe",
+  "email", "id", "budget", "app", "website", "se", "ko", "ka", "ki", "ke",
+  "me", "main", "i", "a", "an", "the", "my", "name", "naam", "from", "at",
+  "for", "with", "par", "pe", "bhi", "ek", "aap", "ap", "please", "sir",
+  "madam", "ji", "ha", "han", "need", "want", "looking", "have", "would", "like",
+]);
+
+/** Best-effort name extraction from the visitor's own words. */
+export function extractName(text: string): string | undefined {
+  const match =
+    text.match(
+      /(?:mera|meri|my)\s+(?:name|naam)\s*(?:is|hae|hai)?\s*[:=-]?\s*([A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,4})/i
+    ) || text.match(/(?:this\s+is)\s+([A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,3})/);
+  if (!match) return undefined;
+
+  const words: string[] = [];
+  for (const word of match[1].split(/\s+/)) {
+    if (NAME_STOP_WORDS.has(word.toLowerCase())) break;
+    words.push(word);
+    if (words.length === 3) break;
+  }
+  if (!words.length) return undefined;
+  return words.join(" ").replace(/\b[a-z]/g, (character) => character.toUpperCase());
 }
 
-function buildMessage(input: LeadNotificationInput): string {
-  const contacted = contactLines(input.contact);
-  const lines = [
-    "New project inquiry from the portfolio assistant.",
-    "",
-    ...(contacted.length ? contacted : ["Contact: not provided"]),
-    "",
-    "Visitor conversation:",
-    input.transcript || "(empty)",
-    "",
-    `Visitor id: ${input.visitorId.slice(0, 12)}`,
-    `Received: ${new Date().toISOString()} (${input.timezone})`,
+/** Best-effort budget extraction, normalising k/lakh into a rupee amount. */
+export function extractBudget(text: string): string | undefined {
+  const patterns: RegExp[] = [
+    /(?:budget|bajat|bajet|bujat|₹|rs\.?|inr|rupees?)\s*(?:hae|hai|is|of|around|approx\.?|about|:|=)?\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|lac|lacs)?/i,
+    /(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|lac|lacs)?\s*(?:rs|rupees|budget|₹|inr)/i,
+    /(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|lac|lacs)\b/i,
   ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    let amount = Number(match[1].replace(/,/g, ""));
+    const unit = (match[2] || "").toLowerCase();
+    if (!Number.isFinite(amount)) continue;
+    if (unit === "k" || unit === "thousand") amount *= 1000;
+    else if (unit === "lakh" || unit === "lac" || unit === "lacs") amount *= 100000;
+    if (amount >= 100) return `₹${amount.toLocaleString("en-IN")}`;
+  }
+  return undefined;
+}
+
+const PROJECT_PATTERNS: Array<[RegExp, string]> = [
+  [/\bweb\s*-?\s*app\b/i, "Web app"],
+  [/\b(website|web\s*site|site)\b/i, "Website"],
+  [/\b(mobile\s*app|android\s*app|ios\s*app)\b/i, "Mobile app"],
+  [/\b(telegram|whatsapp|discord|instagram)\s*bot\b/i, "Bot"],
+  [/\bbot\b/i, "Bot"],
+  [/\blanding\s*page\b/i, "Landing page"],
+  [/\b(game|gaming)\b/i, "Game"],
+  [/\b(saas|software|dashboard|crm|erp)\b/i, "Software"],
+  [/\b(logo|branding|design|ui\/ux)\b/i, "Design"],
+  [/\bapp\b/i, "App"],
+];
+
+/** Best-effort project-type extraction from the visitor's own words. */
+export function extractProject(text: string): string | undefined {
+  for (const [pattern, label] of PROJECT_PATTERNS) {
+    if (pattern.test(text)) return label;
+  }
+  return undefined;
+}
+
+function formatWhen(timezone: string): string {
+  const now = new Date();
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: timezone,
+    }).format(now);
+  } catch {
+    return now.toISOString();
+  }
+}
+
+type LeadSummary = {
+  name?: string;
+  budget?: string;
+  project?: string;
+  when: string;
+};
+
+function summarize(input: LeadNotificationInput): LeadSummary {
+  return {
+    name: extractName(input.transcript),
+    budget: extractBudget(input.transcript),
+    project: extractProject(input.transcript),
+    when: formatWhen(input.timezone),
+  };
+}
+
+function buildSubject(summary: LeadSummary): string {
+  const parts = ["New client lead"];
+  if (summary.name) parts.push(`— ${summary.name}`);
+  const meta = [summary.project, summary.budget].filter(Boolean).join(" · ");
+  if (meta) parts.push(`(${meta})`);
+  return parts.join(" ");
+}
+
+function detailRow(label: string, value: string): string {
+  return `<tr><td style="padding:7px 0;width:110px;font-size:13px;color:#6b7280;vertical-align:top;">${escapeHtml(
+    label
+  )}</td><td style="padding:7px 0;font-size:14px;font-weight:600;color:#111827;vertical-align:top;">${escapeHtml(
+    value
+  )}</td></tr>`;
+}
+
+function buildMessage(input: LeadNotificationInput, summary: LeadSummary): string {
+  const lines = [
+    "Hello Dev,",
+    "",
+    "A visitor just shared a project inquiry on your portfolio.",
+    "",
+    "CLIENT DETAILS",
+    `Name: ${summary.name || "Not shared"}`,
+  ];
+  if (input.contact.email) lines.push(`Email: ${input.contact.email}`);
+  if (input.contact.phone) lines.push(`Phone: ${input.contact.phone}`);
+  if (input.contact.instagram)
+    lines.push(`Instagram: @${input.contact.instagram.replace(/^@/, "")}`);
+  if (input.contact.telegram)
+    lines.push(`Telegram: @${input.contact.telegram.replace(/^@/, "")}`);
+  lines.push(`Budget: ${summary.budget || "Not shared"}`);
+  lines.push(`Project: ${summary.project || "Not specified"}`);
+  lines.push("", "CONVERSATION", input.transcript || "(empty)");
+  lines.push(
+    "",
+    "VISIT",
+    `Received: ${summary.when} (${input.timezone})`,
+    `Visitor: ${input.visitorId.slice(0, 12)}`
+  );
   return lines.join("\n");
 }
 
-async function sendEmail(input: LeadNotificationInput, text: string): Promise<"sent" | "skipped" | "failed"> {
+function buildHtml(input: LeadNotificationInput, summary: LeadSummary): string {
+  const rows: string[] = [detailRow("Name", summary.name || "Not shared")];
+  if (input.contact.email) rows.push(detailRow("Email", input.contact.email));
+  if (input.contact.phone) rows.push(detailRow("Phone", input.contact.phone));
+  if (input.contact.instagram)
+    rows.push(detailRow("Instagram", `@${input.contact.instagram.replace(/^@/, "")}`));
+  if (input.contact.telegram)
+    rows.push(detailRow("Telegram", `@${input.contact.telegram.replace(/^@/, "")}`));
+  rows.push(detailRow("Budget", summary.budget || "Not shared"));
+  rows.push(detailRow("Project", summary.project || "Not specified"));
+
+  return `<!doctype html>
+<html><body style="margin:0;padding:0;background:#f3f4f6;">
+  <div style="background:#f3f4f6;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+    <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;">
+      <div style="background:#0f172a;padding:22px 26px;">
+        <div style="color:#94a3b8;font-size:11px;letter-spacing:.12em;text-transform:uppercase;">Dev Portfolio</div>
+        <div style="color:#ffffff;font-size:21px;font-weight:700;margin-top:6px;">New Client Inquiry</div>
+      </div>
+      <div style="padding:26px;">
+        <p style="margin:0 0 6px;font-size:15px;">Hello Dev,</p>
+        <p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#374151;">A visitor just shared a project inquiry on your portfolio.</p>
+        <table style="width:100%;border-collapse:collapse;">${rows.join("")}</table>
+        <div style="margin-top:24px;">
+          <div style="font-size:11px;color:#6b7280;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;">Conversation</div>
+          <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:15px;font-size:13px;line-height:1.65;color:#374151;white-space:pre-wrap;">${escapeHtml(
+            input.transcript || "(empty)"
+          )}</div>
+        </div>
+      </div>
+      <div style="padding:16px 26px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
+        Received ${escapeHtml(summary.when)} · Visitor ${escapeHtml(input.visitorId.slice(0, 12))}
+      </div>
+    </div>
+  </div>
+</body></html>`;
+}
+
+async function sendEmail(
+  input: LeadNotificationInput,
+  text: string,
+  summary: LeadSummary
+): Promise<"sent" | "skipped" | "failed"> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return "skipped";
 
   const to = process.env.LEAD_NOTIFY_EMAIL || "devdeveloper349@gmail.com";
   const from = process.env.LEAD_FROM_EMAIL || "Dev Portfolio <onboarding@resend.dev>";
-  const contact = contactLines(input.contact).join("<br>") || "Contact not provided";
-  const html = `
-    <h2>New project inquiry</h2>
-    <p><strong>Contact</strong><br>${contact}</p>
-    <p><strong>Conversation</strong></p>
-    <pre style="white-space:pre-wrap;font-family:ui-monospace,monospace;background:#f6f6f6;padding:12px;border-radius:8px">${escapeHtml(
-      input.transcript || "(empty)"
-    )}</pre>
-    <p style="color:#666;font-size:12px">Visitor ${escapeHtml(
-      input.visitorId.slice(0, 12)
-    )} · ${escapeHtml(input.timezone)} · ${new Date().toISOString()}</p>
-  `;
+  const html = buildHtml(input, summary);
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -168,7 +313,7 @@ async function sendEmail(input: LeadNotificationInput, text: string): Promise<"s
       body: JSON.stringify({
         from,
         to: [to],
-        subject: "New client inquiry via Dev's portfolio AI",
+        subject: buildSubject(summary),
         text,
         html,
       }),
@@ -310,9 +455,10 @@ async function sendWebhook(input: LeadNotificationInput, text: string): Promise<
 }
 
 export async function notifyLead(input: LeadNotificationInput): Promise<LeadNotifyResult> {
-  const text = buildMessage(input);
+  const summary = summarize(input);
+  const text = buildMessage(input, summary);
   const [email, whatsapp, instagram, webhook] = await Promise.all([
-    sendEmail(input, text),
+    sendEmail(input, text, summary),
     sendWhatsApp(input, text),
     sendInstagram(input, text),
     sendWebhook(input, text),

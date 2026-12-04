@@ -1,8 +1,29 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectLead, extractContact } from "../lib/leads";
+import { detectLead, extractBudget, extractContact, extractName, extractProject } from "../lib/leads";
 
 describe("lead capture", () => {
+  it("extracts the visitor name from Hinglish text", () => {
+    assert.equal(
+      extractName("Mera name Rahul Prajapati hae meri email client@example.com hae"),
+      "Rahul Prajapati"
+    );
+    assert.equal(extractName("My name is John Smith and I need an app"), "John Smith");
+  });
+
+  it("extracts and formats a budget", () => {
+    assert.equal(extractBudget("mera budget hae 20000"), "₹20,000");
+    assert.equal(extractBudget("budget is 25k"), "₹25,000");
+    assert.equal(extractBudget("around 1.5 lakh"), "₹1,50,000");
+    assert.equal(extractBudget("no numbers here"), undefined);
+  });
+
+  it("extracts the project type", () => {
+    assert.equal(extractProject("mujhe ek app banwana chahta hu"), "App");
+    assert.equal(extractProject("I need a restaurant website"), "Website");
+    assert.equal(extractProject("build me a telegram bot"), "Bot");
+  });
+
   it("extracts an email address", () => {
     const contact = extractContact("You can reach me at client@example.com");
     assert.equal(contact.email, "client@example.com");
