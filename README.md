@@ -33,7 +33,7 @@ npm start
 | `/tools` | 20 browser utilities: JSON, Base64, JWT, hashes, regex, diff, colours and more |
 | `/studio` | Photo → binary/ASCII art, text ↔ binary, matrix rain, PNG/SVG/TXT export |
 | `/playground` | Sandboxed HTML/CSS/JS editor with live preview and console bridge |
-| `/ai` | Portfolio assistant: Gemini-powered guide to Dev, his projects and this website, 5 questions per visitor per day |
+| `/ai` | Portfolio assistant: Gemini-powered guide to Dev, his projects and this website, 20 questions per visitor per day |
 | `/universe` | Canvas 2D solar system with parallax, planet details and reduced-motion support |
 | `/creative` | Image resize/compress/convert, palette extraction, gradients, shadows, favicons, QR scanner |
 | `/api-lab` | REST client with headers, body, timing, response inspection and cURL export |
@@ -57,13 +57,18 @@ API routes: `/api/upload`, `/api/ai`, `/api/ai/status`, `/api/proxy`.
 | `GEMINI_FALLBACK_MODEL` | Optional | Retry model for transient capacity errors; default `gemini-3.5-flash` |
 | `GEMINI_BASE_URL` | Optional | Defaults to `https://generativelanguage.googleapis.com` |
 | `AI_MAX_OUTPUT_TOKENS` | Optional | Caps one answer; default 1200 |
-| `AI_VISITOR_DAILY_LIMIT` | Optional | Questions per anonymous visitor per day; default 5 |
+| `AI_VISITOR_DAILY_LIMIT` | Optional | Questions per anonymous visitor per day; default 20 |
 | `AI_IP_DAILY_LIMIT` | Optional | Secondary per-IP daily safeguard; default 20 |
 | `AI_GLOBAL_DAILY_LIMIT` | Optional | Deployment-wide daily spending cap; default 500 |
 | `AI_QUOTA_TIMEZONE` | Optional | Quota reset timezone; default `Asia/Kolkata` |
 | `AI_QUOTA_SECRET` | Recommended | Long random value used to sign the visitor cookie |
 | `QUOTA_STORE` | Optional | `auto`, `redis`, `file` or `memory`; default `auto` |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional | Atomic Redis quota store for multi-instance deployments |
+| `RESEND_API_KEY` | For lead email | Server-only Resend key; project inquiries are emailed to Dev |
+| `LEAD_NOTIFY_EMAIL` | Optional | Destination inbox; defaults to the public portfolio email |
+| `LEAD_FROM_EMAIL` | Optional | Verified Resend sender |
+| `LEAD_WEBHOOK_URL` | Optional | Generic webhook (Zapier/Make) that receives lead JSON |
+| `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_BUSINESS_ACCOUNT_ID` / `INSTAGRAM_RECIPIENT_ID` | Optional | Meta Instagram Messaging credentials; only works inside an eligible conversation |
 | `UPLOAD_STORAGE` | Optional | `auto`, `local`, `catbox` or `disabled`; default `auto` |
 
 The assistant never invents a response. Without `GEMINI_API_KEY`, `/api/ai/status`

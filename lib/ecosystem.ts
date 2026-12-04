@@ -51,9 +51,9 @@ export const ECO_MODULES: EcoModule[] = [
     slug: "ai",
     href: "/ai",
     title: "AI Laboratory",
-    kicker: "Gemini · 5/day",
+    kicker: "Gemini · 20/day",
     description:
-      "Dev's official portfolio assistant. Ask about his projects, skills and this website; Google Gemini answers from a verified knowledge base with 5 questions per visitor per day.",
+      "Dev's official portfolio assistant. Ask about his projects, skills and this website; Google Gemini answers from a verified knowledge base with 20 questions per visitor per day.",
     icon: "✦",
     status: "config",
     tags: ["Gemini", "Portfolio", "Streaming", "Quota"],

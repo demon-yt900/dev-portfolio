@@ -10,7 +10,7 @@ This plan is retained as the original build record. The follow-up remediation is
 | Finding | Status | Evidence |
 | --- | --- | --- |
 | AI provider replaced with Google Gemini | Fixed | `lib/gemini.ts`, `app/api/ai/route.ts`, `app/api/ai/status/route.ts` |
-| 5 questions per visitor per calendar day, server-enforced | Fixed | `lib/quota.ts`, signed HttpOnly visitor cookie, per-IP and global caps |
+| 20 questions per visitor per calendar day, server-enforced | Fixed | `lib/quota.ts`, signed HttpOnly visitor cookie, per-IP and global caps |
 | Portfolio-only knowledge base and off-topic redirects | Fixed | `lib/portfolio-knowledge.ts`, deterministic redirect in the route |
 | No simulated answers without a key | Fixed | `503 not_configured` before quota consumption; honest UI state |
 | Number Base precision/base validation | Fixed | `lib/tool-logic.ts` + regression test |
@@ -73,7 +73,7 @@ Verification performed: `tsc --noEmit`, production build (30/30 routes), 39 unit
 
 ## 4. Honesty rules for this build
 
-- AI features require `GEMINI_API_KEY`; without it the UI shows a clear configuration state and never fakes a response. The assistant is limited to 5 questions per visitor per day, enforced on the server.
+- AI features require `GEMINI_API_KEY`; without it the UI shows a clear configuration state and never fakes a response. The assistant is limited to 20 questions per visitor per day, enforced on the server.
 - GitHub numbers come from the GitHub API. If unavailable, the dashboard says so.
 - Visitor analytics are not fabricated. Only local-device counters are shown, clearly labelled.
 - API lab blocks localhost/private ranges and reports CORS/network limitations honestly.

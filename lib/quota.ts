@@ -445,8 +445,9 @@ export async function getQuota(
   };
 }
 
-export const QUOTA_MESSAGE =
-  "You have used all 5 free questions for today. Come back tomorrow to continue chatting!";
+export function quotaMessage(limit = resolveConfig().visitorLimit): string {
+  return `You have used all ${limit} free questions for today. Come back tomorrow to continue chatting!`;
+}
 
 export function describeQuota(): string {
   const config = resolveConfig();

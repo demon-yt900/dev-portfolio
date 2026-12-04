@@ -7,7 +7,7 @@ import {
   getDayKey,
   getQuota,
   getResetAt,
-  QUOTA_MESSAGE,
+  quotaMessage,
   refundQuota,
 } from "../lib/quota";
 
@@ -38,7 +38,7 @@ describe("daily quota", () => {
     assert.equal(sixth.allowed, false);
     assert.equal(sixth.reason, "visitor");
     assert.equal(sixth.quota.remaining, 0);
-    assert.match(QUOTA_MESSAGE, /used all 5 free questions/i);
+    assert.match(quotaMessage(5), /used all 5 free questions/i);
   });
 
   it("never exceeds the limit under concurrent requests", async () => {

@@ -28,7 +28,7 @@ type Quota = {
 
 const SESSION_KEY = "dev-portfolio-ai-sessions";
 const QUOTA_MESSAGE =
-  "You have used all 5 free questions for today. Come back tomorrow to continue chatting!";
+  "You have used all your free questions for today. Come back tomorrow to continue chatting!";
 
 function quotaFromHeaders(response: Response): Quota | null {
   const limit = Number(response.headers.get("x-ai-quota-limit"));
@@ -52,8 +52,8 @@ function quotaFromHeaders(response: Response): Quota | null {
 }
 
 function remainingLabel(quota: Quota | null): string {
-  if (!quota) return "Questions remaining: —/5";
-  if (quota.remaining <= 0) return "Daily limit reached: 0/5";
+  if (!quota) return "Questions remaining: —";
+  if (quota.remaining <= 0) return `Daily limit reached: 0/${quota.limit}`;
   return `Questions remaining: ${quota.remaining}/${quota.limit}`;
 }
 
@@ -358,7 +358,9 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
         <section className="ai-chat">
           <header className="ai-chat-head">
             <div>
-              <span className="ai-chat-mode">{currentMode.label} · 5 questions/day</span>
+              <span className="ai-chat-mode">
+                {currentMode.label} · {quota ? `${quota.limit} questions/day` : "daily questions"}
+              </span>
               <h2>{mode === "chat" ? "Dev's Portfolio Assistant" : currentMode.label}</h2>
             </div>
             {busy && <button type="button" className="eco-btn" onClick={stop}>■ Stop</button>}
@@ -371,7 +373,8 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
                 <h3>Hi! I&apos;m Dev&apos;s portfolio assistant.</h3>
                 <p>
                   Ask me about the developer, projects, skills, technologies and
-                  anything available on this website. You get 5 questions every day.
+                  anything available on this website. Your daily questions are
+                  limited and enforced by the server.
                 </p>
                 <div className="ai-suggestions">
                   {PORTFOLIO_SUGGESTIONS.map((suggestion) => (
@@ -386,7 +389,8 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
                   ))}
                 </div>
                 <small className="ai-welcome-note">
-                  Portfolio questions only. The assistant politely redirects unrelated topics.
+                  Portfolio questions only. Planning a project? Share your email or
+                  Instagram and the server notifies Dev.
                 </small>
               </div>
             )}
@@ -426,7 +430,7 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
 
           {exhausted && (
             <div className="ai-limit-banner" role="status">
-              <strong>Daily limit reached: 0/5</strong>
+              <strong>Daily limit reached: 0/{quota?.limit ?? 0}</strong>
               <span>{QUOTA_MESSAGE}</span>
             </div>
           )}
@@ -451,7 +455,7 @@ AI_GLOBAL_DAILY_LIMIT=500`}</pre>
               <span>
                 {quota
                   ? `Resets at midnight ${quota.timezone} · server-enforced`
-                  : "5 free questions per day · server-enforced"}
+                  : "Daily free questions · server-enforced"}
               </span>
               <button
                 type="button"

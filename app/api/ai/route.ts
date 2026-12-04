@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   ASSISTANT_MODES,
   type AssistantMode,
@@ -18,12 +18,20 @@ import {
 } from "@/lib/gemini";
 import {
   consumeQuota,
+  getDayKey,
   getQuota,
-  QUOTA_MESSAGE,
+  quotaMessage,
   refundQuota,
   type QuotaResult,
   type QuotaSnapshot,
 } from "@/lib/quota";
+import {
+  detectLead,
+  LEAD_COOKIE,
+  LEAD_COOKIE_MAX_AGE,
+  leadDeliveryConfigured,
+  notifyLead,
+} from "@/lib/leads";
 import { clientIp, isJsonRequest, isSameOrigin, isSecureRequest } from "@/lib/request-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -56,7 +64,7 @@ function withVisitor(response: NextResponse, visitor: ResolvedVisitor): NextResp
 }
 
 function quotaError(reason: "visitor" | "ip" | "global", quota: QuotaSnapshot): string {
-  if (reason === "visitor") return QUOTA_MESSAGE;
+  if (reason === "visitor") return quotaMessage(quota.limit);
   if (reason === "ip") {
     return "Too many questions from this network today. Please try again tomorrow.";
   }
@@ -276,6 +284,33 @@ export async function POST(request: NextRequest) {
   }
 
   const providerResponse = provider;
+
+  // A visitor who describes a project and leaves a contact is a real lead.
+  // Notify Dev after the response is sent so streaming stays fast. The cookie
+  // prevents duplicate emails for the same visitor on the same day.
+  const lead = detectLead({ messages, prompt });
+  const today = getDayKey(Date.now(), quota.timezone);
+  const leadAlreadySent = request.cookies.get(LEAD_COOKIE)?.value === today;
+  const shouldNotifyLead =
+    lead.shouldNotify && !leadAlreadySent && leadDeliveryConfigured();
+  if (shouldNotifyLead) {
+    after(async () => {
+      try {
+        const result = await notifyLead({
+          ...lead,
+          visitorId: visitor.id,
+          timezone: quota.timezone,
+        });
+        console.log("Lead notification:", JSON.stringify(result));
+      } catch (error) {
+        console.error(
+          "Lead notification failed:",
+          error instanceof Error ? error.message : "unknown error"
+        );
+      }
+    });
+  }
+
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -338,6 +373,15 @@ export async function POST(request: NextRequest) {
       ...quotaHeaders(quota),
     },
   });
+  if (shouldNotifyLead) {
+    next.cookies.set(LEAD_COOKIE, today, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isSecureRequest(request),
+      path: "/",
+      maxAge: LEAD_COOKIE_MAX_AGE,
+    });
+  }
   return withVisitor(next, visitor);
 }
 

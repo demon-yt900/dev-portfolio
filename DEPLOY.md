@@ -21,7 +21,7 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `GEMINI_FALLBACK_MODEL` | Optional | `gemini-3.5-flash` for higher-quality fallback |
 | `GEMINI_BASE_URL` | Optional | `https://generativelanguage.googleapis.com` |
 | `AI_MAX_OUTPUT_TOKENS` | Optional | `1200` |
-| `AI_VISITOR_DAILY_LIMIT` | Optional | `5` |
+| `AI_VISITOR_DAILY_LIMIT` | Optional | `20` |
 | `AI_IP_DAILY_LIMIT` | Optional | `20` |
 | `AI_GLOBAL_DAILY_LIMIT` | Optional | `500` (deployment-wide spending cap) |
 | `AI_QUOTA_TIMEZONE` | Optional | `Asia/Kolkata` (quota resets at local midnight) |
@@ -29,11 +29,16 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `UPSTASH_REDIS_REST_URL` | Recommended on Vercel | Atomic multi-instance quota/rate-limit store |
 | `UPSTASH_REDIS_REST_TOKEN` | Recommended on Vercel | Upstash token |
 | `UPLOAD_STORAGE` | Optional | `auto`, `local`, `catbox` or `disabled` |
+| `RESEND_API_KEY` | For lead email | Server-only Resend key for project-inquiry notifications |
+| `LEAD_NOTIFY_EMAIL` | Optional | Inbox that receives leads; defaults to the public email |
+| `LEAD_FROM_EMAIL` | Optional | Verified Resend sender |
+| `LEAD_WEBHOOK_URL` | Optional | Zapier/Make webhook that receives lead JSON |
+| `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_BUSINESS_ACCOUNT_ID` / `INSTAGRAM_RECIPIENT_ID` | Optional | Meta Instagram Messaging; only eligible conversations can receive DMs |
 
 ### Important quota-store limitation
 
 On Vercel, `QUOTA_STORE=auto` without Upstash falls back to an in-memory store.
-That is per serverless instance, so concurrent instances can each allow 5 questions.
+That is per serverless instance, so concurrent instances can each allow 20 questions.
 For reliable production enforcement, configure Upstash Redis (or another shared
 store) and set `QUOTA_STORE=redis`.
 
@@ -51,10 +56,10 @@ before the first production deploy.
 ## 4. Post-deploy smoke test
 
 1. Open `/ai`. The status pill should say `Gemini ready · gemini-3.1-flash-lite`.
-2. Ask a portfolio question. The answer should stream and `Questions remaining` should drop from `5/5` to `4/5`.
-3. Refresh the page and open a second tab. The counter must stay at `4/5`.
-4. Submit questions until `Daily limit reached: 0/5`. The sixth question must show:
-   `You have used all 5 free questions for today. Come back tomorrow to continue chatting!`
+2. Ask a portfolio question. The answer should stream and `Questions remaining` should drop from `20/20` to `19/20`.
+3. Refresh the page and open a second tab. The counter must stay at `19/20`.
+4. Submit questions until `Daily limit reached: 0/20`. The next question must show:
+   `You have used all 20 free questions for today. Come back tomorrow to continue chatting!`
 5. Ask an unrelated question (for example, a celebrity or politics question). It should redirect to the portfolio.
 6. Confirm `GEMINI_API_KEY` does not appear in the page source, JS bundles or server logs.
 7. Check `/api/ai/status` returns `configured: true` and a quota object.
