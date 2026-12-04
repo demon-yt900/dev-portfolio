@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import {
   consumeQuota,
   getDayKey,
   getQuota,
   getResetAt,
+  hashIp,
   quotaMessage,
+  quotaStoreInfo,
   refundQuota,
+  resolveConfig,
 } from "../lib/quota";
+import { resolveRedisCredentials } from "../lib/redis-credentials";
 
 const base = {
   store: "memory" as const,
@@ -124,5 +128,89 @@ describe("quota day and reset calculation", () => {
   it("returns the next local midnight", () => {
     const now = Date.UTC(2026, 0, 15, 12, 0);
     assert.equal(getResetAt(now, "Asia/Kolkata"), Date.UTC(2026, 0, 15, 18, 30));
+  });
+});
+
+describe("quota store configuration", () => {
+  const envKeys = [
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL",
+    "KV_REST_API_TOKEN",
+    "REDIS_REST_URL",
+    "REDIS_REST_TOKEN",
+    "QUOTA_STORE",
+    "VERCEL",
+  ];
+  const original = new Map<string, string | undefined>();
+
+  before(() => {
+    for (const key of envKeys) original.set(key, process.env[key]);
+  });
+  after(() => {
+    for (const key of envKeys) {
+      const value = original.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  function clearEnv() {
+    for (const key of envKeys) delete process.env[key];
+  }
+
+  it("detects Vercel KV / Marketplace Upstash credentials", () => {
+    clearEnv();
+    process.env.KV_REST_API_URL = "https://kv.example";
+    process.env.KV_REST_API_TOKEN = "token";
+    const config = resolveConfig({ store: "auto" });
+    assert.equal(config.store, "redis");
+    assert.equal(config.redisProvider, "vercel-kv");
+    assert.deepEqual(resolveRedisCredentials(), {
+      url: "https://kv.example",
+      token: "token",
+      provider: "vercel-kv",
+    });
+  });
+
+  it("prefers explicitly configured Upstash credentials", () => {
+    clearEnv();
+    process.env.UPSTASH_REDIS_REST_URL = "https://upstash.example";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "token";
+    const config = resolveConfig({ store: "auto" });
+    assert.equal(config.store, "redis");
+    assert.equal(config.redisProvider, "upstash");
+  });
+
+  it("never uses a file store on Vercel", () => {
+    clearEnv();
+    process.env.VERCEL = "1";
+    const config = resolveConfig({ store: "file" });
+    assert.equal(config.store, "memory");
+  });
+
+  it("reports when the quota store is not shared", () => {
+    clearEnv();
+    process.env.VERCEL = "1";
+    const info = quotaStoreInfo({ store: "memory" });
+    assert.equal(info.shared, false);
+    assert.match(info.warning || "", /per serverless instance/i);
+  });
+
+  it("reports a shared store without a warning", () => {
+    clearEnv();
+    process.env.UPSTASH_REDIS_REST_URL = "https://upstash.example";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "token";
+    const info = quotaStoreInfo({ store: "redis" });
+    assert.equal(info.shared, true);
+    assert.equal(info.provider, "upstash");
+    assert.equal(info.warning, null);
+  });
+
+  it("hashes IPs with a server secret instead of a reversible digest", () => {
+    const a = hashIp("203.0.113.9", "secret-a");
+    const b = hashIp("203.0.113.9", "secret-b");
+    assert.equal(a.length, 24);
+    assert.equal(a, hashIp("203.0.113.9", "secret-a"));
+    assert.notEqual(a, b);
   });
 });

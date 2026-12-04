@@ -64,6 +64,7 @@ API routes: `/api/upload`, `/api/ai`, `/api/ai/status`, `/api/proxy`.
 | `AI_QUOTA_SECRET` | Recommended | Long random value used to sign the visitor cookie |
 | `QUOTA_STORE` | Optional | `auto`, `redis`, `file` or `memory`; default `auto` |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional | Atomic Redis quota store for multi-instance deployments |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Optional | Vercel KV / Marketplace Upstash alternative, detected automatically |
 | `RESEND_API_KEY` | For lead email | Server-only Resend key; project inquiries are emailed to Dev |
 | `LEAD_NOTIFY_EMAIL` | Optional | Destination inbox; defaults to the public portfolio email |
 | `LEAD_FROM_EMAIL` | Optional | Verified Resend sender |
@@ -82,10 +83,13 @@ API routes: `/api/upload`, `/api/ai`, `/api/ai/status`, `/api/proxy`.
 
 The assistant never invents a response. Without `GEMINI_API_KEY`, `/api/ai/status`
 reports `configured: false`, the UI explains the missing configuration and the
-send button stays disabled. With a key, the backend enforces 5 submitted
+send button stays disabled. With a key, the backend enforces 20 submitted
 questions per anonymous visitor per calendar day. The quota is reserved before
 the provider call and refunded when the provider fails before producing content.
-Chat history lives in the browser; the quota lives on the server.
+Chat history lives in the browser; the quota lives on the server. `/api/ai/status`
+reports whether the quota store is shared across instances (`quotaShared`); on
+Vercel, configure Upstash or Vercel KV (`UPSTASH_*` or `KV_REST_API_*`) so a cold
+start or a different instance cannot hand out a fresh limit.
 
 ## Security and privacy
 
@@ -102,8 +106,10 @@ Chat history lives in the browser; the quota lives on the server.
   tool usage, AI history and preferences live in `localStorage` only.
 - The AI quota and rate limits are enforced on the server. The visitor identity is
   a signed HttpOnly cookie, with a per-IP daily limit as a secondary safeguard.
-  Deleting the cookie or using a private window creates a new anonymous identity;
-  that limitation is documented instead of hidden.
+  The stored IP key is an HMAC, not a reversible hash. Deleting the cookie or
+  using a private window creates a new anonymous identity; a shared Redis store
+  plus the per-IP limit bounds that, and the limitation is documented instead of
+  hidden.
 - The playground runs in a sandboxed iframe without same-origin access.
 - The service worker caches visited pages for offline reading with bounded caches
   and never caches API responses.

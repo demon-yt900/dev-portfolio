@@ -1,7 +1,7 @@
 /**
  * Server-side daily quota for the portfolio assistant.
  *
- * Defaults: 5 questions per visitor per day, 20 per IP per day and 500 per
+ * Defaults: 20 questions per visitor per day, 20 per IP per day and 500 per
  * deployment per day. The day rolls over at midnight in AI_QUOTA_TIMEZONE
  * (default Asia/Kolkata).
  *
@@ -14,9 +14,11 @@
  * limit. The file/memory paths serialize access with an in-process mutex.
  */
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { getSigningSecret } from "./visitor";
+import { resolveRedisCredentials } from "./redis-credentials";
 
 export type QuotaReason = "visitor" | "ip" | "global" | null;
 
@@ -48,7 +50,7 @@ export type QuotaOptions = {
   filePath?: string;
 };
 
-const DEFAULT_VISITOR_LIMIT = 5;
+const DEFAULT_VISITOR_LIMIT = 20;
 const DEFAULT_IP_LIMIT = 20;
 const DEFAULT_GLOBAL_LIMIT = 500;
 const DEFAULT_TIMEZONE = "Asia/Kolkata";
@@ -63,7 +65,26 @@ type Config = {
   filePath: string;
   redisUrl: string;
   redisToken: string;
+  redisProvider: string | null;
 };
+
+export type QuotaStoreInfo = {
+  store: Config["store"];
+  shared: boolean;
+  provider: string | null;
+  visitorLimit: number;
+  ipLimit: number;
+  globalLimit: number;
+  warning: string | null;
+};
+
+const warned = new Set<string>();
+
+function warnOnce(key: string, message: string): void {
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.warn(message);
+}
 
 type FileBucket = { count: number; expiresAt: number };
 type FileState = Record<string, FileBucket>;
@@ -77,17 +98,35 @@ function envNumber(name: string, fallback: number): number {
 }
 
 export function resolveConfig(overrides: QuotaOptions = {}): Config {
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL || "";
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+  const redis = resolveRedisCredentials();
+  const redisUrl = redis?.url || "";
+  const redisToken = redis?.token || "";
   let store = overrides.store || (process.env.QUOTA_STORE as Config["store"] | undefined) || "auto";
 
   if (store === "auto") {
-    if (redisUrl && redisToken) store = "redis";
+    if (redis) store = "redis";
     else if (process.env.VERCEL) store = "memory";
     else store = "file";
   }
-  if (store === "redis" && (!redisUrl || !redisToken)) {
-    throw new Error("QUOTA_STORE=redis requires UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.");
+  if (store === "redis" && !redis) {
+    throw new Error(
+      "QUOTA_STORE=redis requires UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN or KV_REST_API_URL/KV_REST_API_TOKEN."
+    );
+  }
+  // The Vercel filesystem is read-only and per-instance. A file store there
+  // would either fail every request with a 503 or silently enforce nothing.
+  if (store === "file" && process.env.VERCEL) {
+    warnOnce(
+      "file-store-on-vercel",
+      "QUOTA_STORE=file is not shared on Vercel; falling back to the per-instance memory store. Configure Redis for reliable quota enforcement."
+    );
+    store = "memory";
+  }
+  if (process.env.VERCEL && store !== "redis") {
+    warnOnce(
+      "memory-store-on-vercel",
+      "AI quota is using a per-instance store on Vercel. Concurrent or cold-started instances can each allow the daily limit. Configure Upstash/Vercel KV (UPSTASH_* or KV_REST_API_*) for shared enforcement."
+    );
   }
 
   return {
@@ -102,6 +141,33 @@ export function resolveConfig(overrides: QuotaOptions = {}): Config {
       path.join(process.cwd(), ".data", "ai-quota.json"),
     redisUrl,
     redisToken,
+    redisProvider: redis?.provider || null,
+  };
+}
+
+/**
+ * Public, non-secret diagnostics for the status endpoint and the audit.
+ * `shared` is true only when the store is visible to every serverless
+ * instance; a per-instance store cannot enforce a deployment-wide limit.
+ */
+export function quotaStoreInfo(overrides: QuotaOptions = {}): QuotaStoreInfo {
+  const config = resolveConfig(overrides);
+  const shared = config.store === "redis";
+  let warning: string | null = null;
+  if (process.env.VERCEL && !shared) {
+    warning =
+      "Quota is stored per serverless instance, so a visitor routed to another instance or a cold start can receive a fresh limit.";
+  } else if (config.ipLimit > config.visitorLimit * 2) {
+    warning = `The per-IP limit (${config.ipLimit}) is much higher than the per-visitor limit (${config.visitorLimit}); clearing cookies allows proportionally more questions from one network.`;
+  }
+  return {
+    store: config.store,
+    shared,
+    provider: config.redisProvider,
+    visitorLimit: config.visitorLimit,
+    ipLimit: config.ipLimit,
+    globalLimit: config.globalLimit,
+    warning,
   };
 }
 
@@ -146,17 +212,27 @@ export function getResetAt(now: number, timezone: string): number {
   return Date.UTC(get("year"), get("month") - 1, get("day") + 1, 0, 0, 0) - offset;
 }
 
-export function hashIp(ip: string): string {
+/**
+ * Hash an IP with a server-side secret. An unsalted SHA-256 of an IPv4 address
+ * is reversible by brute force; an HMAC with the visitor signing key keeps the
+ * stored key pseudonymous while remaining stable for the day.
+ */
+export function hashIp(ip: string, secret: string): string {
   if (!ip || ip === "unknown") return "unknown";
-  return createHash("sha256").update(ip).digest("hex").slice(0, 24);
+  return createHmac("sha256", secret).update(`ip:${ip}`).digest("hex").slice(0, 24);
 }
 
-function keys(dayKey: string, visitorId: string, ip: string) {
+function keys(dayKey: string, visitorId: string, ipHash: string) {
   return {
     visitor: `dev:ai:q:${dayKey}:v:${visitorId}`,
-    ip: `dev:ai:q:${dayKey}:ip:${hashIp(ip)}`,
+    ip: `dev:ai:q:${dayKey}:ip:${ipHash}`,
     global: `dev:ai:q:${dayKey}:global`,
   };
+}
+
+async function keysForDay(dayKey: string, visitorId: string, ip: string) {
+  const secret = await getSigningSecret();
+  return keys(dayKey, visitorId, hashIp(ip, secret));
 }
 
 function ttlSeconds(now: number, resetAt: number): number {
@@ -269,6 +345,7 @@ function prune(state: FileState, now: number): FileState {
 async function localConsume(
   config: Config,
   keySet: ReturnType<typeof keys>,
+  dayKey: string,
   now: number,
   resetAt: number
 ): Promise<QuotaResult> {
@@ -291,7 +368,7 @@ async function localConsume(
       return {
         allowed: false,
         reason,
-        quota: snapshot(config, keySet.visitor.split(":")[3], resetAt, used),
+        quota: snapshot(config, dayKey, resetAt, used),
         ipUsed,
         globalUsed,
       };
@@ -305,7 +382,7 @@ async function localConsume(
     return {
       allowed: true,
       reason: null,
-      quota: snapshot(config, keySet.visitor.split(":")[3], resetAt, used + 1),
+      quota: snapshot(config, dayKey, resetAt, used + 1),
       ipUsed: ipUsed + 1,
       globalUsed: globalUsed + 1,
     };
@@ -338,7 +415,7 @@ export async function consumeQuota(
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
   const resetAt = getResetAt(now, config.timezone);
-  const keySet = keys(dayKey, visitorId, ip);
+  const keySet = await keysForDay(dayKey, visitorId, ip);
 
   if (config.store === "redis") {
     const ttl = ttlSeconds(now, resetAt);
@@ -374,7 +451,7 @@ export async function consumeQuota(
     };
   }
 
-  return localConsume(config, keySet, now, resetAt);
+  return localConsume(config, keySet, dayKey, now, resetAt);
 }
 
 export async function refundQuota(
@@ -385,7 +462,7 @@ export async function refundQuota(
   const config = resolveConfig(options);
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
-  const keySet = keys(dayKey, visitorId, ip);
+  const keySet = await keysForDay(dayKey, visitorId, ip);
 
   if (config.store === "redis") {
     await redisCommand([
@@ -410,7 +487,7 @@ export async function getQuota(
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
   const resetAt = getResetAt(now, config.timezone);
-  const keySet = keys(dayKey, visitorId, ip);
+  const keySet = await keysForDay(dayKey, visitorId, ip);
 
   let used = 0;
   let ipUsed = 0;

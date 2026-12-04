@@ -22,12 +22,14 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `GEMINI_BASE_URL` | Optional | `https://generativelanguage.googleapis.com` |
 | `AI_MAX_OUTPUT_TOKENS` | Optional | `1200` |
 | `AI_VISITOR_DAILY_LIMIT` | Optional | `20` |
-| `AI_IP_DAILY_LIMIT` | Optional | `20` |
+| `AI_IP_DAILY_LIMIT` | Optional | `20` (secondary safeguard when cookies are cleared; raising it proportionally raises the cookie-clearing allowance) |
 | `AI_GLOBAL_DAILY_LIMIT` | Optional | `500` (deployment-wide spending cap) |
 | `AI_QUOTA_TIMEZONE` | Optional | `Asia/Kolkata` (quota resets at local midnight) |
 | `QUOTA_STORE` | Optional | `auto`, `redis`, `file` or `memory` |
 | `UPSTASH_REDIS_REST_URL` | Recommended on Vercel | Atomic multi-instance quota/rate-limit store |
 | `UPSTASH_REDIS_REST_TOKEN` | Recommended on Vercel | Upstash token |
+| `KV_REST_API_URL` | Alternative on Vercel | Vercel KV / Marketplace Upstash REST URL (also detected) |
+| `KV_REST_API_TOKEN` | Alternative on Vercel | Vercel KV / Marketplace Upstash write token (also detected) |
 | `UPLOAD_STORAGE` | Optional | `auto`, `local`, `catbox` or `disabled` |
 | `RESEND_API_KEY` | For lead email | Server-only Resend key for project-inquiry notifications |
 | `LEAD_NOTIFY_EMAIL` | Optional | Inbox that receives leads; defaults to the public email |
@@ -46,10 +48,23 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 
 ### Important quota-store limitation
 
-On Vercel, `QUOTA_STORE=auto` without Upstash falls back to an in-memory store.
-That is per serverless instance, so concurrent instances can each allow 20 questions.
-For reliable production enforcement, configure Upstash Redis (or another shared
-store) and set `QUOTA_STORE=redis`.
+On Vercel, `QUOTA_STORE=auto` without shared Redis falls back to an in-memory
+store. That is per serverless function/instance, so a visitor routed to another
+instance or a cold start can receive a fresh limit. The code detects both
+`UPSTASH_REDIS_REST_*` and `KV_REST_API_*`; configure either pair and keep
+`QUOTA_STORE=auto` (or set `redis` explicitly). A `file` store is also treated
+as memory on Vercel because the deployment filesystem is read-only.
+
+`GET /api/ai/status` reports `quotaStore`, `quotaShared`, `quotaProvider`,
+`quotaWarning` and the active `limits`, so a misconfigured deployment is
+visible without reading logs. When `quotaShared` is `false`, do not trust the
+20-question promise across instances.
+
+The signed `dev_vid` cookie is validated with HMAC and rotated on tamper, but a
+visitor can still delete it or use a private window. That is why the per-IP
+limit exists: with a shared store, clearing cookies does not reset the IP
+budget. Keep `AI_IP_DAILY_LIMIT` close to `AI_VISITOR_DAILY_LIMIT` (20) unless
+many legitimate visitors share one NAT/office IP.
 
 ## 3. Deploy with Vercel
 

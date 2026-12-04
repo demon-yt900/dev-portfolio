@@ -19,10 +19,60 @@ export const VISITOR_COOKIE = "dev_vid";
 export const VISITOR_MAX_AGE_SECONDS = 60 * 60 * 24 * 400; // 400 days
 
 let ephemeralSecret: string | null = null;
+let secretPromise: Promise<string> | null = null;
+let warnedShortSecret = false;
+let warnedFallbackSecret = false;
+let warnedEphemeralSecret = false;
 
-async function readOrCreateSecret(): Promise<string> {
+/**
+ * Derive a stable signing key from another server-only secret. This is only a
+ * fallback for deployments that forgot `AI_QUOTA_SECRET`: without it, Vercel's
+ * read-only filesystem leaves every cold instance with a different ephemeral
+ * key, so existing visitor cookies are rejected and the visitor quota resets.
+ * A dedicated `AI_QUOTA_SECRET` is still preferred so key rotation is explicit.
+ */
+export function deriveSigningSecret(source: string): string {
+  return createHmac("sha256", source)
+    .update("dev-portfolio/visitor-cookie/v1")
+    .digest("hex");
+}
+
+async function loadSecret(): Promise<string> {
   const fromEnv = process.env.AI_QUOTA_SECRET;
   if (fromEnv && fromEnv.length >= 32) return fromEnv;
+  if (fromEnv && !warnedShortSecret) {
+    warnedShortSecret = true;
+    console.warn("AI_QUOTA_SECRET is shorter than 32 characters; ignoring it.");
+  }
+
+  // The Vercel filesystem is read-only and per-instance. Derive a stable key
+  // from a server-only secret instead of silently rotating identities on every
+  // cold start. If no server secret exists, fall back to an ephemeral key and
+  // make the misconfiguration visible in the logs.
+  if (process.env.VERCEL) {
+    for (const name of ["GEMINI_API_KEY", "RESEND_READ_API_KEY", "RESEND_API_KEY"]) {
+      const value = process.env[name];
+      if (value && value.length >= 16) {
+        if (!warnedFallbackSecret) {
+          warnedFallbackSecret = true;
+          console.warn(
+            `AI_QUOTA_SECRET is not set; deriving the visitor-cookie key from ${name}. Set AI_QUOTA_SECRET for key separation.`
+          );
+        }
+        return deriveSigningSecret(value);
+      }
+    }
+    if (ephemeralSecret) return ephemeralSecret;
+    if (!warnedEphemeralSecret) {
+      warnedEphemeralSecret = true;
+      console.error(
+        "AI_QUOTA_SECRET is not set and no server secret is available; visitor cookies will not survive a cold start."
+      );
+    }
+    ephemeralSecret = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
+    return ephemeralSecret;
+  }
+
   if (ephemeralSecret) return ephemeralSecret;
 
   const file = process.env.QUOTA_SECRET_FILE || path.join(process.cwd(), ".data", "visitor-secret");
@@ -49,6 +99,12 @@ async function readOrCreateSecret(): Promise<string> {
     ephemeralSecret = created;
     return created;
   }
+}
+
+/** Cached so cookie verification and IP hashing do not re-read the key file. */
+export async function getSigningSecret(): Promise<string> {
+  if (!secretPromise) secretPromise = loadSecret();
+  return secretPromise;
 }
 
 export function signVisitorId(id: string, secret: string): string {
@@ -81,7 +137,7 @@ export async function resolveVisitor(
   rawCookie: string | undefined,
   secure = false
 ): Promise<ResolvedVisitor> {
-  const secret = await readOrCreateSecret();
+  const secret = await getSigningSecret();
   const existing = verifyVisitorId(rawCookie, secret);
   if (existing) {
     return { id: existing, cookieValue: signVisitorId(existing, secret), isNew: false, secure };

@@ -18,6 +18,7 @@
     "lib/tool-logic.ts",
     "lib/quota.ts",
     "lib/visitor.ts",
+    "lib/redis-credentials.ts",
     "lib/ssrf.ts",
     "lib/markdown.ts",
     "lib/assistant-config.ts",

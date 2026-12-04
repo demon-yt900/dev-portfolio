@@ -9,6 +9,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { resolveRedisCredentials } from "./redis-credentials";
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -41,17 +42,21 @@ function hashed(identity: string): string {
 }
 
 function resolveStore(options: RateLimitOptions) {
-  const url = process.env.UPSTASH_REDIS_REST_URL || "";
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+  const redis = resolveRedisCredentials();
+  const url = redis?.url || "";
+  const token = redis?.token || "";
   let store = options.store || (process.env.QUOTA_STORE as RateLimitOptions["store"] | undefined) || "auto";
   if (store === "auto") {
-    if (url && token) store = "redis";
+    if (redis) store = "redis";
     else if (process.env.VERCEL) store = "memory";
     else store = "file";
   }
-  if (store === "redis" && (!url || !token)) {
-    throw new Error("Redis rate limiting requires UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.");
+  if (store === "redis" && !redis) {
+    throw new Error(
+      "Redis rate limiting requires UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN or KV_REST_API_URL/KV_REST_API_TOKEN."
+    );
   }
+  if (store === "file" && process.env.VERCEL) store = "memory";
   return {
     store: store as "redis" | "file" | "memory",
     filePath: options.filePath || process.env.RATE_LIMIT_FILE_PATH || path.join(process.cwd(), ".data", "rate-limit.json"),

@@ -62,6 +62,8 @@ function metaFrom(request: NextRequest, ip: string) {
     country: request.headers.get("x-vercel-ip-country") || undefined,
     city,
     userAgent: request.headers.get("user-agent") || undefined,
+    platformHeader:
+      request.headers.get("sec-ch-ua-platform")?.replace(/"/g, "") || undefined,
     referer: request.headers.get("referer") || undefined,
   };
 }
@@ -178,7 +180,13 @@ export async function POST(request: NextRequest) {
           code: "rate_limited",
           quota: current.quota,
         },
-        { status: 429, headers: quotaHeaders(current.quota) }
+        {
+          status: 429,
+          headers: {
+            ...quotaHeaders(current.quota),
+            "Retry-After": String(burst.retryAfter),
+          },
+        }
       ),
       visitor
     );
@@ -248,7 +256,15 @@ export async function POST(request: NextRequest) {
           code: consumed.reason === "visitor" ? "quota_exhausted" : "limit_reached",
           quota: consumed.quota,
         },
-        { status: 429, headers: quotaHeaders(consumed.quota) }
+        {
+          status: 429,
+          headers: {
+            ...quotaHeaders(consumed.quota),
+            "Retry-After": String(
+              Math.max(1, Math.ceil((consumed.quota.resetAt - Date.now()) / 1000))
+            ),
+          },
+        }
       ),
       visitor
     );
