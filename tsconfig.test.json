@@ -23,6 +23,7 @@
     "lib/assistant-config.ts",
     "lib/portfolio-knowledge.ts",
     "lib/gemini.ts",
-    "lib/leads.ts"
+    "lib/leads.ts",
+    "lib/email-reply.ts"
   ]
 }

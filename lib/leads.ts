@@ -9,6 +9,7 @@
  */
 
 import type { ChatMessage } from "./gemini";
+import { inboundReplyAddress, replyRelayConfigured } from "./email-reply";
 
 export type LeadContact = {
   email?: string;
@@ -286,7 +287,9 @@ function buildMessage(input: LeadNotificationInput, summary: LeadSummary): strin
   if (input.contact.email) {
     lines.push(
       "",
-      `Reply to this email to answer the visitor directly at ${input.contact.email}.`
+      replyRelayConfigured()
+        ? `Reply to this email and the assistant will forward your reply to ${input.contact.email}.`
+        : `Reply to this email to answer the visitor directly at ${input.contact.email}.`
     );
   }
   lines.push(
@@ -310,9 +313,15 @@ function buildHtml(input: LeadNotificationInput, summary: LeadSummary): string {
   rows.push(detailRow("Project", summary.project || "Not specified"));
 
   const replyHint = input.contact.email
-    ? `<div style="margin-top:18px;padding:12px 14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1d4ed8;">Reply to this email to answer the visitor directly at ${escapeHtml(
-        input.contact.email
-      )}.</div>`
+    ? `<div style="margin-top:18px;padding:12px 14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1d4ed8;">${
+        replyRelayConfigured()
+          ? `Reply to this email and the assistant will forward your reply to ${escapeHtml(
+              input.contact.email
+            )}.`
+          : `Reply to this email to answer the visitor directly at ${escapeHtml(
+              input.contact.email
+            )}.`
+      }</div>`
     : "";
 
   return `<!doctype html>
@@ -354,6 +363,10 @@ async function sendEmail(
   const to = process.env.LEAD_NOTIFY_EMAIL || "devdeveloper349@gmail.com";
   const from = process.env.LEAD_FROM_EMAIL || "Dev Portfolio <onboarding@resend.dev>";
   const html = buildHtml(input, summary);
+  const relayReplyTo = replyRelayConfigured()
+    ? inboundReplyAddress(input.contact.email)
+    : null;
+  const replyTo = relayReplyTo || input.contact.email;
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -365,9 +378,9 @@ async function sendEmail(
       body: JSON.stringify({
         from,
         to: [to],
-        // When the visitor shared an email, Dev can simply reply to the lead
-        // email and the answer goes straight to the visitor.
-        ...(input.contact.email ? { reply_to: [input.contact.email] } : {}),
+        // Prefer the AI relay address so Dev can reply to the assistant and have
+        // it forward the message. Fall back to the customer's own address.
+        ...(replyTo ? { reply_to: [replyTo] } : {}),
         subject: buildSubject(summary),
         text,
         html,
