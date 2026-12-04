@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "types": ["node"],
+    "noEmit": false
+  },
+  "include": [
+    "tests/**/*.ts",
+    "lib/tool-logic.ts",
+    "lib/quota.ts",
+    "lib/visitor.ts",
+    "lib/ssrf.ts",
+    "lib/markdown.ts",
+    "lib/assistant-config.ts",
+    "lib/portfolio-knowledge.ts",
+    "lib/gemini.ts"
+  ]
+}

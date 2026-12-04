@@ -1,0 +1,259 @@
+.uni-page-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.uni-page-head h1 {
+  max-width: 17ch;
+  margin: 14px 0 10px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.uni-page-head p {
+  max-width: 62ch;
+  color: var(--eco-muted);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.uni {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: start;
+}
+
+.uni-stage {
+  position: relative;
+  height: 620px;
+  border: 1px solid rgba(160, 140, 255, 0.28);
+  border-radius: 20px;
+  background: #050409;
+  box-shadow: 0 30px 90px rgba(10, 8, 24, 0.4);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.uni-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.uni-hud {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.uni-hud-item {
+  padding: 3px 7px;
+  border: 1px solid rgba(150, 160, 210, 0.22);
+  border-radius: 999px;
+  background: rgba(6, 5, 12, 0.62);
+  color: #b9c0dd;
+  font-family: var(--eco-mono);
+  font-size: 0.54rem;
+  backdrop-filter: blur(6px);
+}
+
+.uni-hud-hint {
+  margin-left: 4px;
+  color: rgba(185, 192, 221, 0.6);
+  font-family: var(--eco-mono);
+  font-size: 0.54rem;
+}
+
+.uni-legend {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.uni-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid rgba(150, 160, 210, 0.2);
+  border-radius: 999px;
+  background: rgba(6, 5, 12, 0.66);
+  color: #b9c0dd;
+  font-size: 0.62rem;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.uni-legend button i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.uni-legend button:hover,
+.uni-legend button.is-active {
+  border-color: rgba(255, 178, 122, 0.6);
+  color: #ffd9bd;
+}
+
+.uni-side {
+  display: grid;
+  gap: 12px;
+}
+
+.uni-panel {
+  padding: 18px;
+  border: 1px solid var(--eco-line);
+  border-radius: 16px;
+  background: var(--eco-surface);
+}
+
+.uni-panel h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 8px 0 8px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.7rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.uni-panel h2 i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.uni-panel h2 small {
+  margin-left: auto;
+  font-family: var(--eco-mono);
+  font-size: 0.52rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--eco-muted);
+}
+
+.uni-panel p {
+  color: var(--eco-muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.uni-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.uni-facts span {
+  padding: 3px 7px;
+  border: 1px solid var(--eco-line);
+  border-radius: 999px;
+  background: var(--eco-surface-2);
+  font-family: var(--eco-mono);
+  font-size: 0.54rem;
+  color: var(--eco-muted);
+}
+
+.uni-control {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.uni-control b {
+  font-family: var(--eco-mono);
+  font-size: 0.62rem;
+  font-weight: 400;
+  color: var(--eco-accent);
+}
+
+.uni-control {
+  grid-template-columns: 1fr auto;
+}
+
+.uni-control input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--eco-accent);
+  cursor: pointer;
+}
+
+.uni-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 14px;
+}
+
+.uni-actions .eco-btn {
+  padding: 6px 9px;
+  font-size: 0.66rem;
+}
+
+.uni-note {
+  margin-top: 12px;
+  color: var(--eco-muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 1000px) {
+  .uni {
+    grid-template-columns: 1fr;
+  }
+
+  .uni-side {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .uni-page-head {
+    display: block;
+  }
+
+  .uni-stage {
+    height: 440px;
+  }
+
+  .uni-canvas {
+    height: 100%;
+  }
+
+  .uni-side {
+    grid-template-columns: 1fr;
+  }
+
+  .uni-hud-hint {
+    display: none;
+  }
+
+  .uni-legend {
+    max-height: 92px;
+    overflow-y: auto;
+  }
+}

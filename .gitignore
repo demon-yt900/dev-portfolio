@@ -2,8 +2,12 @@ node_modules
 .next
 out
 .env*
+!.env.example
+.data/
+.test-build/
 *.log
 .DS_Store
 next-env.d.ts
 tsconfig.tsbuildinfo
+public/uploads/
 .vercel

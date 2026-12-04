@@ -1,53 +1,43 @@
 # Deploy — Dev Portfolio
 
-Project local git repo me commit ho chuka hai (`main` branch). Ab ise live karne ke 2 tarike hain.
+Local remediation is complete. Nothing has been committed, pushed or deployed without explicit approval.
 
----
+## 1. Before deploying
 
-## Option 1 — GitHub + Vercel dashboard (recommended, permanent)
+- Copy `.env.example` to `.env.local` for local runs. `.env.local` is git-ignored.
+- Never put the real Gemini key in `.env.example`, source code, a commit, a screenshot or chat.
+- The browser never receives the key. Only the server routes read `GEMINI_API_KEY`.
 
-### Step 1: GitHub pe repo banao
+## 2. Environment variables
 
-[github.com/new](https://github.com/new) kholo → naam `dev-portfolio` → **Create repository**.
+Set these in Vercel → Project → Settings → Environment Variables (Production and Preview).
 
-### Step 2: Local repo ko push karo
+| Name | Required | Value / purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Yes | `https://your-project.vercel.app` |
+| `GEMINI_API_KEY` | Yes (for `/ai`) | Server-only Google Gemini key |
+| `AI_QUOTA_SECRET` | Yes | Long random string (32+ chars) used to sign the visitor cookie |
+| `GEMINI_MODEL` | Recommended | `gemini-3.1-flash-lite` (verified fast) |
+| `GEMINI_FALLBACK_MODEL` | Optional | `gemini-3.5-flash` for higher-quality fallback |
+| `GEMINI_BASE_URL` | Optional | `https://generativelanguage.googleapis.com` |
+| `AI_MAX_OUTPUT_TOKENS` | Optional | `1200` |
+| `AI_VISITOR_DAILY_LIMIT` | Optional | `5` |
+| `AI_IP_DAILY_LIMIT` | Optional | `20` |
+| `AI_GLOBAL_DAILY_LIMIT` | Optional | `500` (deployment-wide spending cap) |
+| `AI_QUOTA_TIMEZONE` | Optional | `Asia/Kolkata` (quota resets at local midnight) |
+| `QUOTA_STORE` | Optional | `auto`, `redis`, `file` or `memory` |
+| `UPSTASH_REDIS_REST_URL` | Recommended on Vercel | Atomic multi-instance quota/rate-limit store |
+| `UPSTASH_REDIS_REST_TOKEN` | Recommended on Vercel | Upstash token |
+| `UPLOAD_STORAGE` | Optional | `auto`, `local`, `catbox` or `disabled` |
 
-```bash
-cd /root/dev-portfolio
-git remote add origin https://github.com/<your-username>/dev-portfolio.git
-git push -u origin main
-```
+### Important quota-store limitation
 
-> GitHub username apna daalna. Agar password puche to **Personal Access Token** use karo
-> (GitHub → Settings → Developer settings → Tokens).
+On Vercel, `QUOTA_STORE=auto` without Upstash falls back to an in-memory store.
+That is per serverless instance, so concurrent instances can each allow 5 questions.
+For reliable production enforcement, configure Upstash Redis (or another shared
+store) and set `QUOTA_STORE=redis`.
 
-Ya agar `gh` CLI se login karna ho:
-
-```bash
-gh auth login
-gh repo create dev-portfolio --public --source=. --push
-```
-
-### Step 3: Vercel pe import karo
-
-1. [vercel.com/new](https://vercel.com/new) kholo
-2. GitHub connect karo → `dev-portfolio` repo select karo
-3. Framework: **Next.js** (auto-detect ho jayega)
-4. **Deploy** dabao — 1–2 minute me live URL mil jayega
-
-### Step 4: Env variable set karo (important)
-
-Vercel → Project → **Settings → Environment Variables**:
-
-| Name | Value |
-| --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | `https://your-project.vercel.app` |
-
-Phir **Deployments → Redeploy** karo. Isse WhatsApp/Instagram pe share karne wala preview image sahi URL use karega.
-
----
-
-## Option 2 — Vercel CLI
+## 3. Deploy with Vercel
 
 ```bash
 cd /root/dev-portfolio
@@ -55,41 +45,41 @@ npx vercel login
 npx vercel --prod
 ```
 
-Pehli baar kuch questions puchega:
+Or import the GitHub repository in the Vercel dashboard and set the variables above
+before the first production deploy.
 
-- Set up and deploy? → **Y**
-- Which scope? → apna account
-- Link to existing project? → **N**
-- Project name? → `dev-portfolio`
-- Directory? → `./`
-- Override settings? → **N**
+## 4. Post-deploy smoke test
 
-Deploy hone ke baad URL milega, phir env var set karke dobara `npx vercel --prod` chala do.
+1. Open `/ai`. The status pill should say `Gemini ready · gemini-3.1-flash-lite`.
+2. Ask a portfolio question. The answer should stream and `Questions remaining` should drop from `5/5` to `4/5`.
+3. Refresh the page and open a second tab. The counter must stay at `4/5`.
+4. Submit questions until `Daily limit reached: 0/5`. The sixth question must show:
+   `You have used all 5 free questions for today. Come back tomorrow to continue chatting!`
+5. Ask an unrelated question (for example, a celebrity or politics question). It should redirect to the portfolio.
+6. Confirm `GEMINI_API_KEY` does not appear in the page source, JS bundles or server logs.
+7. Check `/api/ai/status` returns `configured: true` and a quota object.
+8. Check `/qr`: the public-photo consent checkbox must be required before upload.
+9. Check `/api-lab` with `http://127.0.0.1` and `http://169.254.169.254`; both must be blocked.
+10. Check mobile width 375 px: no horizontal page overflow, composer and quota visible.
 
----
+## 5. Privacy and retention notes
 
-## Option 3 — Temporary deployment (bina login)
+- QR photos are uploaded to Catbox (public, third-party) unless `UPLOAD_STORAGE=disabled`.
+- Catbox has no self-service delete API. The UI requires consent and gives a removal contact.
+- The anonymous visitor cookie can be deleted or bypassed with a private window. The per-IP
+  daily limit is the secondary safeguard; there is no device fingerprinting.
+- Chat history stays in browser `localStorage`. The quota is server-side and is not reset by
+  refreshing, opening another tab or clearing the chat.
 
-```bash
-cd /root/dev-portfolio
-vercel deploy --temporary --yes
-```
+## 6. Checklist
 
-Ye ek temporary URL deta hai jo aap baad me apne Vercel account me claim kar sakte ho.
-Permanent/automatic deploys ke liye Option 1 best hai.
-
----
-
-## Checklist
-
-- [x] Production build pass (`npm run build`)
-- [x] `.gitignore` me `node_modules`, `.next`, `.vercel` shamil
-- [x] Git repo initialized + first commit
-- [ ] GitHub repo created & pushed
-- [ ] Vercel project imported
-- [ ] `NEXT_PUBLIC_SITE_URL` set + redeploy
-
-## Custom domain (optional)
-
-Vercel → Project → **Settings → Domains** → apna domain add karo (jaise `dev.dev`),
-phir domain registrar me jo DNS records Vercel dega wo add kar do. HTTPS free milta hai.
+- [x] TypeScript passes (`npx tsc --noEmit`)
+- [x] Unit/regression tests pass (`npm run test:unit`)
+- [x] Production build passes (`npm run build`)
+- [x] Live Gemini streaming, quota exhaustion, refund and concurrency verified locally
+- [x] SSRF matrix, upload validation, security headers and key-leak scan verified
+- [x] Desktop/mobile assistant UI and exhausted state verified in a headless browser
+- [ ] `GEMINI_API_KEY` and `AI_QUOTA_SECRET` set in Vercel
+- [ ] Upstash Redis configured for multi-instance quota enforcement
+- [ ] Commit, push and production deploy approved by the owner
+- [ ] Post-deploy smoke test completed on the live URL

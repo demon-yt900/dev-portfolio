@@ -1,0 +1,508 @@
+.page {
+  min-height: 100vh;
+  padding: 18px 18px 56px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+/* ---------- top bar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 4px 26px;
+}
+
+.logo {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.logo span {
+  color: var(--violet);
+}
+
+.back {
+  padding: 8px 15px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.back:hover {
+  transform: translateY(-2px);
+  background: var(--sky);
+}
+
+/* ---------- hero ---------- */
+.hero {
+  max-width: 720px;
+  margin: 4px auto 32px;
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--violet);
+}
+
+.hero h1 {
+  margin: 18px 0 14px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.hero mark {
+  display: inline-block;
+  padding: 0 0.12em 0.05em;
+  background: var(--lime);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 0.15em;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-1.5deg);
+}
+
+.hero p {
+  max-width: 52ch;
+  margin: 0 auto;
+  font-size: 1rem;
+  line-height: 1.62;
+  opacity: 0.74;
+}
+
+/* ---------- studio ---------- */
+.studio {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-top: 30px;
+}
+
+.uploadCard,
+.resultCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.cardLabel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.cardLabel span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--pink);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+.resultCard .cardLabel span {
+  background: var(--sky);
+}
+
+.privacyNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 13px;
+  background: color-mix(in srgb, var(--pink) 18%, var(--paper));
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+}
+
+.privacyNotice strong {
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+.privacyNotice p {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  opacity: 0.75;
+}
+
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.consent input {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  accent-color: var(--violet);
+  flex: none;
+}
+
+.dropzone {
+  flex: 1;
+  min-height: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px;
+  background: var(--cream);
+  border: 3px dashed var(--ink);
+  border-radius: 18px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.dropzone:hover,
+.isDrag .dropzone {
+  background: var(--lime);
+  transform: translateY(-2px);
+}
+
+.dropIcon {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.dropzone strong {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+
+.dropzone > span {
+  font-size: 0.8rem;
+  opacity: 0.66;
+}
+
+.choose {
+  margin-top: 10px;
+  padding: 9px 17px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 0.82rem !important;
+  font-weight: 700;
+  opacity: 1 !important;
+}
+
+.previewWrap {
+  position: relative;
+  flex: 1;
+  min-height: 310px;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.previewImg {
+  max-width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.changeBtn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 7px 13px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.changeBtn:hover {
+  background: var(--sky);
+}
+
+/* ---------- result ---------- */
+.qrFrame {
+  flex: 1;
+  min-height: 310px;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+}
+
+.qrFrame img {
+  width: min(100%, 290px);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.primaryBtn,
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 18px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.primaryBtn {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.ghostBtn {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.primaryBtn:hover,
+.ghostBtn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.viewLink {
+  align-self: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 1px;
+}
+
+.viewLink:hover {
+  color: var(--violet);
+  border-color: var(--violet);
+}
+
+.placeholder {
+  flex: 1;
+  min-height: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 24px;
+  background: var(--cream);
+  border: 3px dashed var(--ink);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.placeholder strong {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.2rem;
+}
+
+.placeholder > span {
+  max-width: 30ch;
+  font-size: 0.82rem;
+  opacity: 0.66;
+  line-height: 1.5;
+}
+
+.qrGhost {
+  font-size: 4.2rem;
+  line-height: 1;
+  opacity: 0.18;
+}
+
+.errorIcon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.spinner {
+  width: 38px;
+  height: 38px;
+  border: 4px solid var(--cream);
+  border-top-color: var(--violet);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- steps ---------- */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 32px;
+}
+
+.step {
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.step b {
+  display: block;
+  margin-bottom: 3px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.08rem;
+}
+
+.step span {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  opacity: 0.68;
+}
+
+.note {
+  max-width: 62ch;
+  margin: 26px auto 0;
+  text-align: center;
+  font-size: 0.79rem;
+  line-height: 1.6;
+  opacity: 0.58;
+}
+
+.footer {
+  margin-top: 34px;
+  text-align: center;
+  font-size: 0.78rem;
+  opacity: 0.55;
+}
+
+.footer a {
+  border-bottom: 1.5px solid currentColor;
+  font-weight: 700;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 760px) {
+  .studio {
+    grid-template-columns: 1fr;
+  }
+
+  .steps {
+    grid-template-columns: 1fr;
+  }
+
+  .dropzone,
+  .previewWrap,
+  .qrFrame,
+  .placeholder {
+    min-height: 260px;
+  }
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 14px 14px 44px;
+  }
+
+  .topbar {
+    padding-bottom: 18px;
+  }
+
+  .logo {
+    font-size: 1.45rem;
+  }
+
+  .back {
+    font-size: 0.74rem;
+    padding: 7px 12px;
+  }
+
+  .hero {
+    margin-bottom: 24px;
+  }
+
+  .hero p {
+    font-size: 0.92rem;
+  }
+
+  .uploadCard,
+  .resultCard {
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .primaryBtn,
+  .ghostBtn {
+    width: 100%;
+  }
+}

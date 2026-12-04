@@ -1,0 +1,230 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 40px;
+}
+
+.topbar {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 4px 26px;
+}
+
+.logo {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.logo span {
+  color: var(--violet);
+}
+
+.cta {
+  padding: 8px 15px;
+  background: var(--lime);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition: transform 0.18s ease;
+}
+
+.cta:hover {
+  transform: translateY(-2px);
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 26px;
+}
+
+.card {
+  width: min(920px, 100%);
+  padding: 16px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 28px;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.imgWrap {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  padding: 10px;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+}
+
+.img {
+  display: block;
+  max-width: 100%;
+  max-height: 64vh;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 6px 4px;
+}
+
+.meta strong {
+  display: block;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+}
+
+.meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  opacity: 0.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.retention {
+  margin: 4px 6px 0;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  opacity: 0.62;
+}
+
+.retention a {
+  border-bottom: 1px solid currentColor;
+  font-weight: 700;
+}
+
+.primaryBtn,
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+
+.primaryBtn {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.ghostBtn {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.primaryBtn:hover,
+.ghostBtn:hover {
+  transform: translate(-1px, -1px);
+}
+
+.empty {
+  width: min(560px, 100%);
+  padding: 48px 28px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 28px;
+  box-shadow: 8px 8px 0 var(--ink);
+  text-align: center;
+}
+
+.emptyIcon {
+  font-size: 2.6rem;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.empty h1 {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+.empty p {
+  max-width: 40ch;
+  margin: 10px auto 22px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+.empty .primaryBtn {
+  display: inline-flex;
+}
+
+.footer {
+  text-align: center;
+  font-size: 0.78rem;
+  opacity: 0.55;
+}
+
+.footer a {
+  border-bottom: 1.5px solid currentColor;
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding: 14px 14px 30px;
+  }
+
+  .logo {
+    font-size: 1.45rem;
+  }
+
+  .cta {
+    font-size: 0.72rem;
+    padding: 7px 11px;
+  }
+
+  .card {
+    padding: 12px;
+    border-radius: 22px;
+  }
+
+  .meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions a {
+    flex: 1;
+  }
+}

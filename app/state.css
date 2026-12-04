@@ -1,0 +1,91 @@
+/* Self-contained styles for 404, offline and error pages that render outside the ecosystem shell. */
+.eco-state {
+  --state-bg: #fff7ea;
+  --state-ink: #14110f;
+  --state-muted: #6b635a;
+  --state-accent: #ff6b1a;
+  --state-line: rgba(20, 17, 15, 0.16);
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: 14px;
+  min-height: 100vh;
+  padding: 32px 6vw;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(255, 107, 26, 0.16), transparent 42%),
+    var(--state-bg);
+  color: var(--state-ink);
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .eco-state {
+    --state-bg: #0c0a10;
+    --state-ink: #f4f1ea;
+    --state-muted: #a9a2b8;
+    --state-line: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.eco-state-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--state-accent);
+}
+
+.eco-state h1 {
+  max-width: 20ch;
+  margin: 0;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: clamp(2.2rem, 6vw, 4.4rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+
+.eco-state p {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--state-muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.eco-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.eco-state .eco-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 1px solid var(--state-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--state-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.eco-state .eco-btn:hover {
+  border-color: var(--state-accent);
+  color: var(--state-accent);
+}
+
+.eco-state .eco-btn-primary {
+  border-color: var(--state-accent);
+  background: var(--state-accent);
+  color: #fff;
+}
+
+.eco-state .eco-btn-primary:hover {
+  color: #fff;
+  filter: brightness(1.05);
+}

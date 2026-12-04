@@ -1,0 +1,527 @@
+.studio-page-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.studio-page-head h1 {
+  max-width: 17ch;
+  margin: 14px 0 10px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.studio-page-head p {
+  max-width: 62ch;
+  color: var(--eco-muted);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.studio {
+  display: grid;
+  gap: 16px;
+}
+
+.studio-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--eco-line);
+  border-radius: 13px;
+  background: var(--eco-surface);
+  width: fit-content;
+}
+
+.studio-tabs button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-tabs button.is-active {
+  background: var(--eco-accent);
+  color: #fff;
+}
+
+.studio-image-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+  gap: 16px;
+}
+
+.studio-stage {
+  position: relative;
+  min-height: 540px;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  border: 1px solid var(--eco-line-strong);
+  border-radius: 20px;
+  background:
+    linear-gradient(45deg, var(--eco-line) 25%, transparent 25%) 0 0 / 18px 18px,
+    linear-gradient(-45deg, var(--eco-line) 25%, transparent 25%) 0 0 / 18px 18px,
+    var(--eco-surface-2);
+  overflow: hidden;
+}
+
+.studio-stage.is-over {
+  outline: 3px solid var(--eco-accent);
+  outline-offset: -6px;
+}
+
+.studio-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 440px;
+  padding: 28px;
+  border: 1px dashed var(--eco-line-strong);
+  border-radius: 18px;
+  background: var(--eco-surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.studio-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--eco-line-strong);
+  border-radius: 16px;
+  background: var(--eco-surface-2);
+  color: var(--eco-accent);
+  font-family: var(--eco-mono);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.studio-drop strong {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.35rem;
+}
+
+.studio-drop > span:not(.studio-drop-icon):not(.studio-drop-actions) {
+  color: var(--eco-muted);
+  font-size: 0.78rem;
+}
+
+.studio-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.studio-canvas {
+  max-width: 100%;
+  max-height: 72vh;
+  border: 1px solid var(--eco-line-strong);
+  border-radius: 10px;
+  object-fit: contain;
+  image-rendering: auto;
+  box-shadow: var(--eco-shadow-soft);
+}
+
+.studio-progress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  height: 5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--eco-ink) 12%, transparent);
+  overflow: hidden;
+}
+
+.studio-progress span {
+  display: block;
+  height: 100%;
+  background: var(--eco-accent);
+  transition: width 0.1s linear;
+}
+
+.studio-stage-tools {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border: 1px solid var(--eco-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--eco-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.studio-stage-tools .eco-btn {
+  padding: 7px 10px;
+  font-size: 0.68rem;
+}
+
+.studio-stage-tools .eco-chip {
+  margin-left: auto;
+}
+
+.studio-controls {
+  padding: 18px;
+  border: 1px solid var(--eco-line);
+  border-radius: 20px;
+  background: var(--eco-surface);
+  box-shadow: var(--eco-shadow-soft);
+  align-content: start;
+}
+
+.studio-controls-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.studio-controls h2 {
+  margin-top: 5px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.55rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.studio-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 18px;
+}
+
+.studio-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid var(--eco-line);
+  border-radius: 999px;
+  background: var(--eco-surface-2);
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-preset i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid;
+  border-radius: 50%;
+}
+
+.studio-preset.is-active {
+  border-color: var(--eco-accent);
+  color: var(--eco-accent);
+}
+
+.studio-control {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 13px;
+}
+
+.studio-control label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.studio-control label b {
+  font-family: var(--eco-mono);
+  font-size: 0.66rem;
+  color: var(--eco-accent);
+}
+
+.studio-control input[type="range"] {
+  width: 100%;
+  accent-color: var(--eco-accent);
+  cursor: pointer;
+}
+
+.studio-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.studio-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--eco-line);
+  border-radius: 8px;
+  background: var(--eco-surface-2);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.studio-color input {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.studio-toggle {
+  padding: 6px 9px;
+  border: 1px solid var(--eco-line);
+  border-radius: 8px;
+  background: var(--eco-surface-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-toggle.is-on {
+  border-color: var(--eco-accent);
+  background: color-mix(in srgb, var(--eco-accent) 12%, var(--eco-surface));
+  color: var(--eco-accent);
+}
+
+.studio-export {
+  display: grid;
+  gap: 7px;
+  margin-top: 15px;
+}
+
+.studio-export .eco-btn {
+  width: 100%;
+}
+
+.studio-note {
+  margin-top: 14px;
+  color: var(--eco-muted);
+  font-size: 0.68rem;
+  line-height: 1.55;
+}
+
+/* text tool */
+.studio-text-tool {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.studio-text-copy,
+.studio-text-output {
+  padding: 22px;
+  border: 1px solid var(--eco-line);
+  border-radius: 20px;
+  background: var(--eco-surface);
+}
+
+.studio-text-copy h2,
+.studio-matrix h2 {
+  margin: 8px 0 8px;
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.studio-text-copy p {
+  margin-bottom: 14px;
+  color: var(--eco-muted);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.studio-text-label {
+  display: block;
+  margin: 10px 0 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.studio-textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 12px;
+  border: 1px solid var(--eco-line-strong);
+  border-radius: 10px;
+  background: var(--eco-surface-2);
+  font-family: var(--eco-mono);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.studio-text-output {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-text-output pre {
+  flex: 1;
+  max-height: 480px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid var(--eco-line);
+  border-radius: 10px;
+  background: var(--eco-surface-2);
+  font-family: var(--eco-mono);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* matrix */
+.studio-matrix {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.6fr);
+  gap: 16px;
+}
+
+.studio-matrix-stage {
+  position: relative;
+  min-height: 540px;
+  border: 1px solid var(--eco-line-strong);
+  border-radius: 20px;
+  background: #020604;
+  overflow: hidden;
+}
+
+.studio-matrix-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 540px;
+  display: block;
+}
+
+.studio-matrix-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: rgba(2, 6, 4, 0.72);
+  color: #d9ffe8;
+  text-align: center;
+}
+
+.studio-matrix-overlay strong {
+  font-family: "Baloo 2", "Space Grotesk", sans-serif;
+  font-size: 1.5rem;
+}
+
+.studio-matrix-overlay p {
+  max-width: 36ch;
+  color: #8fcaa4;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.studio-matrix-tools {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 7px;
+}
+
+.studio-matrix-tools .eco-btn {
+  background: rgba(2, 6, 4, 0.82);
+  border-color: rgba(57, 255, 136, 0.4);
+  color: #b9ffd1;
+}
+
+@media (max-width: 960px) {
+  .studio-image-grid,
+  .studio-matrix {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-stage {
+    min-height: 420px;
+  }
+
+  .studio-text-tool {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-matrix-stage,
+  .studio-matrix-canvas {
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 620px) {
+  .studio-page-head {
+    display: block;
+  }
+
+  .studio-tabs {
+    width: 100%;
+  }
+
+  .studio-tabs button {
+    flex: 1;
+    padding: 8px 6px;
+    font-size: 0.7rem;
+  }
+
+  .studio-stage {
+    min-height: 340px;
+    padding: 12px;
+  }
+
+  .studio-canvas {
+    max-height: 52vh;
+  }
+
+  .studio-stage-tools {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .studio-stage-tools .eco-chip {
+    display: none;
+  }
+
+  .studio-drop {
+    padding: 20px 16px;
+  }
+
+  .studio-controls,
+  .studio-text-copy,
+  .studio-text-output {
+    padding: 16px;
+  }
+
+  .studio-matrix-stage,
+  .studio-matrix-canvas {
+    min-height: 340px;
+  }
+}

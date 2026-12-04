@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./state.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -37,6 +38,31 @@ export const metadata: Metadata = {
       "I build web & apps that dream bigger. AI products, Telegram bots and smooth web experiences.",
     images: ["/og.png"],
   },
+  manifest: "/manifest.webmanifest",
+  applicationName: "DEV Ecosystem",
+  appleWebApp: {
+    capable: true,
+    title: "DEV Ecosystem",
+    statusBarStyle: "default",
+  },
+  formatDetection: { telephone: false },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-180.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fff7ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0a10" },
+  ],
 };
 
 export default function RootLayout({

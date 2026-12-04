@@ -63,6 +63,8 @@ export default function Home() {
             <a href="#about">About</a>
             <a href="#work">Work</a>
             <a href="#lab">Lab</a>
+            <a href="/qr">QR</a>
+            <a href="/ecosystem">Ecosystem</a>
             <a href="#skills">Skills</a>
             <a href="#contact">Contact</a>
           </div>
@@ -115,6 +117,9 @@ export default function Home() {
             </a>
             <a href="#contact" className="btn btn-ghost">
               Got an idea? <span>↗</span>
+            </a>
+            <a href="/ecosystem" className="btn btn-ghost">
+              Enter the ecosystem <span>↗</span>
             </a>
           </div>
 
@@ -461,6 +466,7 @@ export default function Home() {
         <div className="footer-right">
           <LiveClock />
           <span>© 2026 Dev</span>
+          <a href="/ecosystem">Ecosystem ↗</a>
           <a href="#top">Back to top ↑</a>
         </div>
       </footer>
