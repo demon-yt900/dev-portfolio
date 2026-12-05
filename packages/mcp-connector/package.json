@@ -1,0 +1,14 @@
+{
+  "name": "@byo-ai/mcp-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local outbound-WSS MCP connector for BYO AI Development Engine",
+  "type": "module",
+  "main": "./src/connector.mjs",
+  "bin": {
+    "byo-ai-mcp": "./bin/cli.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -13,7 +13,28 @@ export const GEMINI_DEFAULT_BASE = "https://generativelanguage.googleapis.com";
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 export function geminiConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY);
+  if (process.env.GEMINI_API_KEY?.trim()) return true;
+  for (let i = 1; i <= 20; i += 1) {
+    const suffix = String(i).padStart(2, "0");
+    if (process.env[`GEMINI_API_KEY_${suffix}`]?.trim()) return true;
+  }
+  return false;
+}
+
+/**
+ * Redact Google API keys and explicit secrets from error strings or stored
+ * logs so credentials never leak to clients, Redis records, or runtime logs.
+ */
+export function redactSecrets(text: string, extraSecrets: string[] = []): string {
+  if (!text) return "";
+  let out = text.replace(/AIza[0-9A-Za-z_-]{16,}/g, "[REDACTED_KEY]");
+  for (const secret of extraSecrets) {
+    const trimmed = secret.trim();
+    if (trimmed.length >= 12 && out.includes(trimmed)) {
+      out = out.split(trimmed).join("[REDACTED_KEY]");
+    }
+  }
+  return out;
 }
 
 export function geminiModel(): string {
@@ -126,6 +147,79 @@ export function buildGeminiBody(input: {
       { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
     ],
   };
+}
+
+/**
+ * Build a continuation request after a mid-stream interruption. Preserves the
+ * partial model output and instructs Gemini to continue without repeating.
+ */
+export function buildContinueGeminiBody(input: {
+  mode: AssistantMode;
+  messages: ChatMessage[];
+  partialText: string;
+}): Record<string, unknown> {
+  const base = buildGeminiBody({ mode: input.mode, messages: input.messages });
+  const contents = (base.contents as { role: "user" | "model"; parts: { text: string }[] }[]) || [];
+  const clippedPartial = input.partialText.slice(-8000);
+  if (clippedPartial.trim()) {
+    contents.push({ role: "model", parts: [{ text: clippedPartial }] });
+    contents.push({
+      role: "user",
+      parts: [
+        {
+          text: "Continue strictly from the exact point where your previous response stopped. Do not repeat earlier sentences.",
+        },
+      ],
+    });
+  }
+  return { ...base, contents };
+}
+
+export type GeminiUsage = {
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+};
+
+/** Extract token usage metadata from a Gemini SSE JSON payload. */
+export function extractGeminiUsage(payload: unknown): GeminiUsage | null {
+  if (!payload || typeof payload !== "object") return null;
+  const meta = (payload as { usageMetadata?: unknown }).usageMetadata;
+  if (!meta || typeof meta !== "object") return null;
+  const m = meta as {
+    promptTokenCount?: unknown;
+    candidatesTokenCount?: unknown;
+    totalTokenCount?: unknown;
+  };
+  const promptTokens = typeof m.promptTokenCount === "number" ? m.promptTokenCount : 0;
+  const outputTokens = typeof m.candidatesTokenCount === "number" ? m.candidatesTokenCount : 0;
+  const totalTokens =
+    typeof m.totalTokenCount === "number" ? m.totalTokenCount : promptTokens + outputTokens;
+  if (promptTokens === 0 && outputTokens === 0 && totalTokens === 0) return null;
+  return { promptTokens, outputTokens, totalTokens };
+}
+
+/**
+ * Estimated per-1M-token USD pricing for budget guardrails only.
+ * Not an official invoice; actual billing depends on Google Cloud tier.
+ */
+export const ESTIMATED_MODEL_PRICING_USD_PER_1M: Record<
+  string,
+  { input: number; output: number }
+> = {
+  "gemini-3.1-flash-lite": { input: 0.075, output: 0.3 },
+  "gemini-3.5-flash": { input: 0.15, output: 0.6 },
+  "gemini-2.5-flash": { input: 0.15, output: 0.6 },
+  "gemini-2.5-flash-lite": { input: 0.075, output: 0.3 },
+};
+
+export function estimateGeminiCostUsd(
+  model: string,
+  promptTokens: number,
+  outputTokens: number
+): number {
+  const rates = ESTIMATED_MODEL_PRICING_USD_PER_1M[model] || { input: 0.15, output: 0.6 };
+  return (promptTokens * rates.input + outputTokens * rates.output) / 1_000_000;
 }
 
 /** Extract text from one Gemini SSE JSON payload. */

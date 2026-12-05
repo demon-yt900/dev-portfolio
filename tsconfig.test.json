@@ -27,6 +27,9 @@
     "lib/leads.ts",
     "lib/email-reply.ts",
     "lib/security-guard.ts",
-    "lib/security-alert.ts"
+    "lib/security-alert.ts",
+    "lib/dev-engine/**/*.ts",
+    "lib/hosting/**/*.ts",
+    "lib/api-tokens/**/*.ts"
   ]
 }

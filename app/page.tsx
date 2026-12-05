@@ -213,6 +213,41 @@ export default function Home() {
         </div>
       </div>
 
+      {/* ============ ASK ME QUESTIONS (HORIZONTAL STRIP) ============ */}
+      <section className="ask-strip-wrap wrap" aria-label="Ask me Questions">
+        <div className="ask-strip-head">
+          <div className="ask-strip-title">
+            <span className="ask-strip-dot" aria-hidden="true" />
+            <h2>Ask me Questions</h2>
+            <span className="ask-strip-badge">BYO AI</span>
+          </div>
+          <a href="/ai" className="ask-strip-open">
+            Open full chat <span>↗</span>
+          </a>
+        </div>
+        <div className="ask-strip-rail" role="list">
+          {[
+            { label: "Tell me about Dev", q: "Tell me about this developer." },
+            { label: "Explain INDFood", q: "Explain the INDFood project." },
+            { label: "What is Gemi 2.0?", q: "Tell me about Gemi 2.0." },
+            { label: "Skills & Tech Stack", q: "What technologies and skills does Dev use?" },
+            { label: "Website Tools Tour", q: "What tools can I use on this website?" },
+            { label: "Hire or Collaborate", q: "How can I contact Dev for a project?" },
+          ].map((item) => (
+            <a
+              key={item.label}
+              href={`/ai?q=${encodeURIComponent(item.q)}`}
+              className="ask-strip-card"
+              role="listitem"
+            >
+              <span className="ask-strip-q">✦</span>
+              <span>{item.label}</span>
+              <span className="ask-strip-arrow" aria-hidden="true">→</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
       {/* ============ ABOUT ============ */}
       <section className="section wrap" id="about">
         <Reveal>
@@ -466,6 +501,11 @@ export default function Home() {
         <div className="footer-right">
           <LiveClock />
           <span>© 2026 Dev</span>
+          <a href="/pricing">Pricing</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/refund">Refunds</a>
+          <a href="/contact">Contact</a>
           <a href="/ecosystem">Ecosystem ↗</a>
           <a href="#top">Back to top ↑</a>
         </div>

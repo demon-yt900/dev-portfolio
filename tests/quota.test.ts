@@ -231,6 +231,16 @@ describe("quota store configuration", () => {
     assert.equal(clientIp(v6), "2001:db8::1");
   });
 
+  it("allows 50 questions for authenticated google users and 5 for anonymous visitors", async () => {
+    const anon = `anon-${Math.random()}`;
+    const auth = `google:user-${Math.random()}`;
+    const ip = "203.0.113.88";
+    const anonQuota = await getQuota(anon, ip, { store: "memory" });
+    const authQuota = await getQuota(auth, ip, { store: "memory" });
+    assert.equal(anonQuota.quota.limit, 5);
+    assert.equal(authQuota.quota.limit, 50);
+  });
+
   it("reports both non-shared store and high IP limit warnings together", () => {
     clearEnv();
     process.env.VERCEL = "1";

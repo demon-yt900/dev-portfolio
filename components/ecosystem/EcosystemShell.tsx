@@ -526,6 +526,14 @@ export default function EcosystemShell({ children }: { children: ReactNode }) {
                 <a href="mailto:devdeveloper349@gmail.com">Email ↗</a>
                 <Link href="/">Portfolio</Link>
               </div>
+              <div>
+                <strong>BYO AI &amp; Legal</strong>
+                <Link href="/pricing">Pricing</Link>
+                <Link href="/terms">Terms &amp; Conditions</Link>
+                <Link href="/privacy">Privacy Policy</Link>
+                <Link href="/refund">Refund &amp; Cancellation</Link>
+                <Link href="/contact">Contact</Link>
+              </div>
             </div>
           </div>
           <div className="eco-footer-bottom">

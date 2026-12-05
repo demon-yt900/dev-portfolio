@@ -7,6 +7,7 @@ import {
   resolveAuthUser,
 } from "@/lib/auth";
 import { geminiConfigured, geminiModel, maxOutputTokens } from "@/lib/gemini";
+import { poolHealthSummary, type PoolHealthSummary } from "@/lib/gemini-pool";
 import { getQuota, quotaStoreInfo, type QuotaResult, type QuotaStoreInfo } from "@/lib/quota";
 import { leadDeliveryConfigured } from "@/lib/leads";
 import { clientIp, isSecureRequest } from "@/lib/request-guard";
@@ -39,9 +40,16 @@ export async function GET(request: NextRequest) {
     console.error("AI quota status failed:", error instanceof Error ? error.message : error);
   }
   try {
-    storeInfo = quotaStoreInfo();
+    storeInfo = quotaStoreInfo({}, Boolean(authUser));
   } catch (error) {
     console.error("AI quota configuration failed:", error instanceof Error ? error.message : error);
+  }
+
+  let pool: PoolHealthSummary | null = null;
+  try {
+    pool = await poolHealthSummary();
+  } catch (error) {
+    console.error("AI pool status failed:", error instanceof Error ? error.message : error);
   }
 
   const response = NextResponse.json({
@@ -64,6 +72,14 @@ export async function GET(request: NextRequest) {
     quotaShared: storeInfo?.shared ?? false,
     quotaProvider: storeInfo?.provider ?? null,
     quotaWarning: storeInfo?.warning ?? null,
+    pool: pool
+      ? {
+          configured: pool.configured,
+          healthy: pool.healthy,
+          poolEnabled: pool.poolEnabled,
+          emergencyDisabled: pool.emergencyDisabled,
+        }
+      : null,
     limits: storeInfo
       ? {
           visitor: storeInfo.visitorLimit,
@@ -75,7 +91,7 @@ export async function GET(request: NextRequest) {
     leadCapture: leadDeliveryConfigured(),
     timezone: quota?.quota.timezone ?? process.env.AI_QUOTA_TIMEZONE ?? "Asia/Kolkata",
     note: configured
-      ? `Gemini runs on the server. The API key never reaches the browser. Each visitor gets ${storeInfo?.visitorLimit ?? 20} questions per calendar day.`
+      ? `Gemini runs on the server. The API key never reaches the browser. Each visitor gets ${storeInfo?.visitorLimit ?? 50} questions per calendar day.`
       : "Set GEMINI_API_KEY in the deployment environment to enable the portfolio assistant. No answer is simulated without it.",
   });
   response.headers.set("Cache-Control", "no-store");

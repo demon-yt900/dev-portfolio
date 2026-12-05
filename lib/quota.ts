@@ -48,11 +48,13 @@ export type QuotaOptions = {
   timezone?: string;
   store?: "auto" | "redis" | "file" | "memory";
   filePath?: string;
+  requestId?: string;
 };
 
-const DEFAULT_VISITOR_LIMIT = 20;
-const DEFAULT_IP_LIMIT = 20;
-const DEFAULT_GLOBAL_LIMIT = 500;
+const DEFAULT_ANON_VISITOR_LIMIT = 5;
+const DEFAULT_AUTH_VISITOR_LIMIT = 50;
+const DEFAULT_IP_LIMIT = 150;
+const DEFAULT_GLOBAL_LIMIT = 1000;
 const DEFAULT_TIMEZONE = "Asia/Kolkata";
 const REDIS_TIMEOUT_MS = 4_000;
 
@@ -86,7 +88,7 @@ function warnOnce(key: string, message: string): void {
   console.warn(message);
 }
 
-type FileBucket = { count: number; expiresAt: number };
+type FileBucket = { count: number; expiresAt: number; status?: string };
 type FileState = Record<string, FileBucket>;
 
 const memoryState: FileState = {};
@@ -97,7 +99,10 @@ function envNumber(name: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-export function resolveConfig(overrides: QuotaOptions = {}): Config {
+export function resolveConfig(
+  overrides: QuotaOptions = {},
+  isAuthenticated = false
+): Config {
   const redis = resolveRedisCredentials();
   const redisUrl = redis?.url || "";
   const redisToken = redis?.token || "";
@@ -129,8 +134,12 @@ export function resolveConfig(overrides: QuotaOptions = {}): Config {
     );
   }
 
+  const defaultVisitorLimit = isAuthenticated
+    ? envNumber("AI_AUTH_VISITOR_DAILY_LIMIT", envNumber("AI_VISITOR_DAILY_LIMIT", DEFAULT_AUTH_VISITOR_LIMIT))
+    : envNumber("AI_ANON_VISITOR_DAILY_LIMIT", DEFAULT_ANON_VISITOR_LIMIT);
+
   return {
-    visitorLimit: overrides.visitorLimit ?? envNumber("AI_VISITOR_DAILY_LIMIT", DEFAULT_VISITOR_LIMIT),
+    visitorLimit: overrides.visitorLimit ?? defaultVisitorLimit,
     ipLimit: overrides.ipLimit ?? envNumber("AI_IP_DAILY_LIMIT", DEFAULT_IP_LIMIT),
     globalLimit: overrides.globalLimit ?? envNumber("AI_GLOBAL_DAILY_LIMIT", DEFAULT_GLOBAL_LIMIT),
     timezone: overrides.timezone || process.env.AI_QUOTA_TIMEZONE || DEFAULT_TIMEZONE,
@@ -150,8 +159,11 @@ export function resolveConfig(overrides: QuotaOptions = {}): Config {
  * `shared` is true only when the store is visible to every serverless
  * instance; a per-instance store cannot enforce a deployment-wide limit.
  */
-export function quotaStoreInfo(overrides: QuotaOptions = {}): QuotaStoreInfo {
-  const config = resolveConfig(overrides);
+export function quotaStoreInfo(
+  overrides: QuotaOptions = {},
+  isAuthenticated = true
+): QuotaStoreInfo {
+  const config = resolveConfig(overrides, isAuthenticated);
   const shared = config.store === "redis";
   const warnings: string[] = [];
   if (process.env.VERCEL && !shared) {
@@ -159,7 +171,7 @@ export function quotaStoreInfo(overrides: QuotaOptions = {}): QuotaStoreInfo {
       "Quota is stored per serverless instance, so a visitor routed to another instance or a cold start can receive a fresh limit."
     );
   }
-  if (config.ipLimit > config.visitorLimit * 2) {
+  if (config.ipLimit > config.visitorLimit * 3) {
     warnings.push(
       `The per-IP limit (${config.ipLimit}) is much higher than the per-visitor limit (${config.visitorLimit}); clearing cookies allows proportionally more questions from one network.`
     );
@@ -227,17 +239,18 @@ export function hashIp(ip: string, secret: string): string {
   return createHmac("sha256", secret).update(`ip:${ip}`).digest("hex").slice(0, 24);
 }
 
-function keys(dayKey: string, visitorId: string, ipHash: string) {
+function keys(dayKey: string, visitorId: string, ipHash: string, requestId?: string) {
   return {
     visitor: `dev:ai:q:${dayKey}:v:${visitorId}`,
     ip: `dev:ai:q:${dayKey}:ip:${ipHash}`,
     global: `dev:ai:q:${dayKey}:global`,
+    qguard: requestId ? `byo:req:qguard:${dayKey}:${visitorId}:${requestId}` : "",
   };
 }
 
-async function keysForDay(dayKey: string, visitorId: string, ip: string) {
+async function keysForDay(dayKey: string, visitorId: string, ip: string, requestId?: string) {
   const secret = await getSigningSecret();
-  return keys(dayKey, visitorId, hashIp(ip, secret));
+  return keys(dayKey, visitorId, hashIp(ip, secret), requestId);
 }
 
 function ttlSeconds(now: number, resetAt: number): number {
@@ -283,6 +296,12 @@ async function redisCommand(args: string[]): Promise<unknown> {
 }
 
 const CONSUME_SCRIPT = `
+if KEYS[4] and KEYS[4] ~= '' then
+  local existing = redis.call('GET', KEYS[4])
+  if existing == 'consumed' or existing == 'refunded' then
+    return tonumber(redis.call('GET', KEYS[1]) or '0')
+  end
+end
 local v = redis.call('INCR', KEYS[1])
 if v > tonumber(ARGV[1]) then
   redis.call('DECR', KEYS[1])
@@ -304,10 +323,19 @@ end
 redis.call('EXPIRE', KEYS[1], ARGV[4])
 redis.call('EXPIRE', KEYS[2], ARGV[4])
 redis.call('EXPIRE', KEYS[3], ARGV[4])
+if KEYS[4] and KEYS[4] ~= '' then
+  redis.call('SET', KEYS[4], 'consumed', 'EX', 86400)
+end
 return v
 `;
 
 const REFUND_SCRIPT = `
+if KEYS[4] and KEYS[4] ~= '' then
+  if redis.call('GET', KEYS[4]) ~= 'consumed' then
+    return 0
+  end
+  redis.call('SET', KEYS[4], 'refunded', 'EX', 86400)
+end
 for i = 1, 3 do
   local n = tonumber(redis.call('GET', KEYS[i]) or '0')
   if n > 0 then redis.call('DECR', KEYS[i]) end
@@ -360,6 +388,16 @@ async function localConsume(
   return withLock(async () => {
     const isFile = config.store === "file";
     const state = isFile ? prune(await readFileState(config.filePath), now) : prune(memoryState, now);
+    if (keySet.qguard && state[keySet.qguard]?.status) {
+      const existingUsed = state[keySet.visitor]?.count || 0;
+      return {
+        allowed: true,
+        reason: null,
+        quota: snapshot(config, dayKey, resetAt, existingUsed),
+        ipUsed: state[keySet.ip]?.count || 0,
+        globalUsed: state[keySet.global]?.count || 0,
+      };
+    }
     const used = state[keySet.visitor]?.count || 0;
     const ipUsed = state[keySet.ip]?.count || 0;
     const globalUsed = state[keySet.global]?.count || 0;
@@ -382,6 +420,9 @@ async function localConsume(
     state[keySet.visitor] = { count: used + 1, expiresAt };
     state[keySet.ip] = { count: ipUsed + 1, expiresAt };
     state[keySet.global] = { count: globalUsed + 1, expiresAt };
+    if (keySet.qguard) {
+      state[keySet.qguard] = { count: 1, expiresAt: now + 86_400_000, status: "consumed" };
+    }
     if (isFile) await writeFileState(config.filePath, state);
 
     return {
@@ -397,15 +438,21 @@ async function localConsume(
 async function localRefund(
   config: Config,
   keySet: ReturnType<typeof keys>
-): Promise<void> {
-  await withLock(async () => {
+): Promise<boolean> {
+  return withLock(async () => {
     const isFile = config.store === "file";
     const state = isFile ? await readFileState(config.filePath) : memoryState;
-    for (const key of Object.values(keySet)) {
+    if (keySet.qguard) {
+      const guard = state[keySet.qguard];
+      if (!guard || guard.status !== "consumed") return false;
+      guard.status = "refunded";
+    }
+    for (const key of [keySet.visitor, keySet.ip, keySet.global]) {
       const bucket = state[key];
       if (bucket && bucket.count > 0) bucket.count -= 1;
     }
     if (isFile) await writeFileState(config.filePath, state);
+    return true;
   });
 }
 
@@ -416,11 +463,11 @@ export async function consumeQuota(
   ip: string,
   options: QuotaOptions = {}
 ): Promise<QuotaResult> {
-  const config = resolveConfig(options);
+  const config = resolveConfig(options, visitorId.startsWith("google:"));
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
   const resetAt = getResetAt(now, config.timezone);
-  const keySet = await keysForDay(dayKey, visitorId, ip);
+  const keySet = await keysForDay(dayKey, visitorId, ip, options.requestId);
 
   if (config.store === "redis") {
     const ttl = ttlSeconds(now, resetAt);
@@ -428,10 +475,11 @@ export async function consumeQuota(
       await redisCommand([
         "EVAL",
         CONSUME_SCRIPT,
-        "3",
+        keySet.qguard ? "4" : "3",
         keySet.visitor,
         keySet.ip,
         keySet.global,
+        ...(keySet.qguard ? [keySet.qguard] : []),
         String(config.visitorLimit),
         String(config.ipLimit),
         String(config.globalLimit),
@@ -463,24 +511,25 @@ export async function refundQuota(
   visitorId: string,
   ip: string,
   options: QuotaOptions = {}
-): Promise<void> {
-  const config = resolveConfig(options);
+): Promise<boolean> {
+  const config = resolveConfig(options, visitorId.startsWith("google:"));
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
-  const keySet = await keysForDay(dayKey, visitorId, ip);
+  const keySet = await keysForDay(dayKey, visitorId, ip, options.requestId);
 
   if (config.store === "redis") {
-    await redisCommand([
+    const res = await redisCommand([
       "EVAL",
       REFUND_SCRIPT,
-      "3",
+      keySet.qguard ? "4" : "3",
       keySet.visitor,
       keySet.ip,
       keySet.global,
+      ...(keySet.qguard ? [keySet.qguard] : []),
     ]);
-    return;
+    return Number(res) === 1;
   }
-  await localRefund(config, keySet);
+  return localRefund(config, keySet);
 }
 
 export async function getQuota(
@@ -488,7 +537,7 @@ export async function getQuota(
   ip: string,
   options: QuotaOptions = {}
 ): Promise<QuotaResult> {
-  const config = resolveConfig(options);
+  const config = resolveConfig(options, visitorId.startsWith("google:"));
   const now = options.now ?? Date.now();
   const dayKey = getDayKey(now, config.timezone);
   const resetAt = getResetAt(now, config.timezone);
