@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: byo-ai-mcp-relay
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MCP_RELAY_HOST
+        value: 0.0.0.0
+      - key: MCP_RELAY_PORT
+        value: "8787"
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: MCP_RELAY_INTERNAL_SECRET
+        sync: false
+      - key: MCP_RELAY_ALLOWED_ORIGINS
+        sync: false

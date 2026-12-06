@@ -1,0 +1,14 @@
+{
+  "name": "@byo-ai/mcp-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone authenticated WSS relay server for BYO AI Local MCP Connectors",
+  "type": "module",
+  "main": "./src/relay-server.mjs",
+  "bin": {
+    "byo-ai-mcp-relay": "./bin/relay.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
